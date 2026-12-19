@@ -246,8 +246,11 @@ a.btn{text-decoration:none}
 .call-bottom{position:absolute;left:0;right:0;bottom:0;z-index:6;
   padding:26px 10px calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
   background:linear-gradient(0deg,#04150fd9,#04150f66 62%,transparent)}
-.chips{display:flex;gap:5px;flex-wrap:wrap;justify-content:center;align-items:center;
+.chips{display:none;gap:5px;flex-wrap:wrap;justify-content:center;align-items:center;
   margin:0 0 8px;padding:2px 0}
+/* Quick-tap chips never sit on Santa's face during a normal call.
+   They only appear if the mic cannot hear, as the tap fallback. */
+#call.mic-problem .chips{display:flex}
 .chips button{flex:0 1 auto;white-space:nowrap;padding:5px 9px;min-height:30px;border-radius:999px;
   background:#123f31e6;color:var(--cream);border:1px solid var(--line);font-weight:800;font-size:12.5px;
   }
@@ -1610,7 +1613,7 @@ function speakClips(keys,text,done,isRescue){
   memory.lastClipKeys=keys.slice();
   if(call.muted){stopSanta();if(done)setTimeout(done,300);santaFinishedSpeaking();return}
   stopSanta();                 /* one voice at a time, always */
-  earSantaSpeaking(text);      /* mic pauses while he talks — no chop */
+  earSantaSpeaking(text);      /* mic stays on — caller can talk over him */
   var seq=speechSeq;
   var idx=0,finished=false,playedAny=false,playBlocked=false;
   var safety=setTimeout(finish,75000);
@@ -2055,14 +2058,10 @@ var $=function(id){return document.getElementById(id)};
 
 /* ---------- Quick-tap conversation chips ---------- */
 var CHIPS=[
-  ["★ Am I on the Nice List?","am i on the nice list"],
+  ["★ Nice List?","am i on the nice list"],
   ["I have a wish!","i have a wish"],
-  ["Tell me a joke","tell me a joke"],
-  ["Tell me a story","tell me a story"],
-  ["How are the reindeer?","how are the reindeer"],
-  ["Sing Jingle Bells","sing jingle bells"],
-  ["How does your sleigh fly?","how does your sleigh fly"],
-  ["What cookies do you like?","what cookies do you like"]
+  ["Tell a joke","tell me a joke"],
+  ["Reindeer?","how are the reindeer"]
 ];
 function renderChips(){
   var box=$("chips");box.innerHTML="";
@@ -2319,21 +2318,20 @@ function childSays(raw,display,fromVoice){
   else caption(memory.name||"You",display||text);
   earTurnTaken(); /* drop any half-heard buffer */
   stopSanta();
-  /* Pause the ear NOW, not when Santa's line starts ~100ms later:
-     starting/stopping recognition around his first words is what
-     chopped playback and froze the handoff on Android. Santa's
-     answer (clip or spoken fallback) restarts listening itself. */
-  if(typeof pauseEarForSanta==="function"){
-    ear.mode="speaking";pauseEarForSanta();updateEarUI();
-    setTimeout(function(){
-      /* Safety net: if no Santa line ever started, never leave the
-         ear parked in "speaking" — hand listening back. */
-      if(call.on&&ear.mode==="speaking"&&
-         !scene.classList.contains("speaking")&&!nowPlayingFile&&
-         !(typeof santaTTS!=="undefined"&&santaTTS.activeSeq))
-        santaFinishedSpeaking();
-    },9000);
-  }
+  /* Santa is about to answer, but the ear stays ON: if the caller
+     talks over his answer he stops and listens to them instead.
+     A session still running keeps running (its old words are
+     stripped so they cannot be heard twice); earSantaSpeaking
+     opens one if none is running. */
+  ear.mode="speaking";updateEarUI();
+  setTimeout(function(){
+    /* Safety net: if no Santa line ever started, never leave the
+       ear parked in "speaking" — hand listening back. */
+    if(call.on&&ear.mode==="speaking"&&
+       !scene.classList.contains("speaking")&&!nowPlayingFile&&
+       !(typeof santaTTS!=="undefined"&&santaTTS.activeSeq))
+      santaFinishedSpeaking();
+  },9000);
   setExpression("listening",900); setSantaState("\uD83C\uDFA4 I hear you");
   memory.turns++;
   memory.history.push({role:"child",text:text});
@@ -3636,13 +3634,11 @@ $("talkInput").addEventListener("keydown",function(e){if(e.key==="Enter")sendTyp
 
 /* ---------- Hands-free ear: listens between Santa's lines ----------
    One recognition session runs at a time while Santa is listening;
-   the instant it ends or errors, a fresh one starts. While Santa
-   SPEAKS the mic is paused on purpose: on Android every recognition
-   start/stop switches the phone's audio mode, which was chopping
-   Santa's voice up and freezing weaker phones. He finishes his
-   line clean, then the ear comes back by itself ~350ms later.
-   To interrupt him, tap the mic button (or a chip / type) — he
-   stops at once and listens.
+   the instant it ends or errors, a fresh one starts. The mic stays
+   ON while Santa speaks too: talk over him and he stops mid-line
+   and listens to you (barge-in below). His own voice coming back
+   through the speaker is filtered out as echo, so he does not
+   interrupt himself. Tapping the mic button also interrupts him.
    Silence detection is quick: ~750ms of silence after the last interim
    words (600ms after a final result), or the moment recognition
    itself ends with words captured. Live interim words show in the
@@ -3693,7 +3689,7 @@ function micUI(on){
   b.classList.toggle("off",!handsFree.mic||handsFree.micDenied||handsFree.micBroken||handsFree.micUnavailable);
   b.setAttribute("aria-label",!handsFree.mic?"Turn the microphone on":
     ear.mode==="listening"?"Listening — talk now. Tap to turn the microphone off":
-    ear.mode==="speaking"?"Santa is talking — tap to interrupt him and talk":
+    ear.mode==="speaking"?"Santa is talking — just talk over him, or tap to interrupt":
        "Microphone on — Santa listens hands-free. Tap to turn it off");
 }
 function updateEarUI(){
@@ -3701,6 +3697,7 @@ function updateEarUI(){
   c.classList.toggle("ear-listening",ear.mode==="listening"&&!!ear.session);
   c.classList.toggle("ear-speaking",ear.mode==="speaking");
   c.classList.toggle("ear-alert",handsFree.micDenied||handsFree.micBroken||handsFree.micUnavailable);
+  c.classList.toggle("mic-problem",handsFree.micDenied||handsFree.micBroken||handsFree.micUnavailable);
   micUI(!!ear.session);
 }
 function overlayBlocking(){
@@ -3708,7 +3705,7 @@ function overlayBlocking(){
     return $(id).classList.contains("on")});
 }
 function earShouldRun(){
-  return call.on&&handsFree.mic&&ear.mode!=="speaking"&&!handsFree.micDenied&&
+  return call.on&&handsFree.mic&&!handsFree.micDenied&&
     !handsFree.micBroken&&!handsFree.micUnavailable&&!overlayBlocking();
 }
 /* Pause the ear cleanly while Santa talks: drop the session without
@@ -3807,7 +3804,9 @@ function santaFinishedSpeaking(){
   ear.mode=call.on?"listening":"off";
   ear.santaEndedAt=Date.now();
   ear.listeningSince=Date.now();ear.emptyCycles=0; /* fresh turn */
-  if(ear.session&&!ear.session.barge){ear.session.bestText="";ear.session.echoText=""}
+  if(ear.session&&!ear.session.barge){
+    if(ear.session.bestText)ear.session.stripPrefix=ear.session.bestText;
+    ear.session.bestText="";ear.session.echoText=""}
   /* Never say "Listening… talk now" when the mic cannot hear: that
      exact lie is what left a caller talking to a silent Santa.
      A dead or off mic re-shows its plain instruction instead. */
@@ -3827,7 +3826,13 @@ function santaFinishedSpeaking(){
 }
 function earSantaSpeaking(text){
   ear.mode="speaking";ear.santaText=text||"";ear.santaStartedAt=Date.now();
-  pauseEarForSanta(); /* mic off while he talks: smooth voice, no echo */
+  /* Mic stays ON while he talks so the caller can talk over him:
+     he stops and listens (barge-in in onresult). If no session is
+     running, open one just after his first words so the start does
+     not clip them. A session already running is left alone — no
+     start/stop churn around his voice. */
+  if(ear.session){ear.session.echoText="";if(!ear.session.barge)ear.session.bestText=""}
+  else restartEarSoon(650);
   updateEarUI();
 }
 function earSantaStopped(){
@@ -3839,6 +3844,7 @@ function earSantaStopped(){
 }
 function earTurnTaken(){
   if(ear.session){
+    if(ear.session.bestText)ear.session.stripPrefix=ear.session.bestText;
     ear.session.bestText="";ear.session.barge=false;
     if(ear.session.silenceTimer){clearTimeout(ear.session.silenceTimer);ear.session.silenceTimer=null}
   }
@@ -3863,9 +3869,15 @@ var BARGE_WORDS={stop:1,wait:1,no:1,santa:1,hey:1,hello:1,listen:1,please:1,
 function isBargeIn(heard){
   var hw=earWords(heard);
   if(!hw.length)return false;
-  if(isEchoOf(heard,ear.santaText))return false;
-  if(hw.length>=2)return true;
-  return !!BARGE_WORDS[hw[0]];
+  var sw={};earWords(ear.santaText).forEach(function(w){sw[w]=true});
+  var fresh=hw.filter(function(w){return !sw[w]});
+  /* Two words that are not Santa's own line = the caller talking
+     over him. One fresh word counts if it is a turn-taking word
+     ("stop", "wait", "yes"...) or a longer word said on its own
+     ("bicycle!"). Pure echo of his line never counts. */
+  if(fresh.length>=2)return true;
+  if(fresh.length===1&&(BARGE_WORDS[fresh[0]]||fresh[0].length>=5))return true;
+  return false;
 }
 function sendUtterance(text){
   text=text.replace(/\s+/g," ").trim();if(!text)return;
@@ -3991,6 +4003,10 @@ function finishEarSession(s){
       micAlertCaption("\uD83C\uDFA4 Santa's hearing needs internet \u2014 check the connection, or tap a question below / type.");
     delay=Math.max(delay,Math.min(600*Math.pow(2,ear.networkStreak-1),8000));
   }
+  /* While Santa is mid-line, reopen the barge-in ear a little
+     slower: rapid recognition start/stop churn is what chopped
+     his voice on weaker phones. It still reopens on its own. */
+  if(ear.mode==="speaking")delay=Math.max(delay,1200);
   updateEarUI();
   if(earShouldRun())restartEarSoon(delay);
 }
@@ -4027,7 +4043,7 @@ function startEarSession(){
      who is talking. Words already captured keep their session. */
   var armDeadTimer=function(){
     s.deadTimer=setTimeout(function(){
-      if(s.finished||ear.session!==s||ear.mode!=="listening")return;
+      if(s.finished||ear.session!==s||ear.mode==="off")return;
       if(s.bestText){armDeadTimer();return}
       if(s.rec){s.selfAborted=true;try{s.rec.abort()}catch(e){}ear.lastAbortAt=Date.now()}
       finishEarSession(s);
@@ -4164,7 +4180,7 @@ function startEarSession(){
    words already heard; on again restarts the ear at once. */
 $("micBtn").onclick=function(){
   /* While Santa talks the mic button means "my turn": he stops at
-     once and listens. (Voice barge-in is off — it chopped him up.) */
+     once and listens. Talking over him does the same thing. */
   if(call.on&&ear.mode==="speaking"&&handsFree.mic){
     stopSanta();
     ear.mode="listening";ear.santaEndedAt=Date.now();
