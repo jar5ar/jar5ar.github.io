@@ -1031,12 +1031,20 @@ function setSpeaking(on,text,mode){
 var speechSeq=0;
 function stopSanta(){
   speechSeq++;
+  if(typeof cancelSantaTTS==="function")cancelSantaTTS();
   if(audio._stallTimer){clearTimeout(audio._stallTimer);audio._stallTimer=null}
   audio.onended=null; audio.onerror=null; audio.onwaiting=null;
   audio.onstalled=null; audio.onplaying=null; audio.ontimeupdate=null;
-  try{audio.pause()}catch(e){}
-  audio.removeAttribute("src");
-  try{audio.load()}catch(e){} /* release the old clip fully */
+  audio.onloadedmetadata=null;
+  /* Only touch the element when a clip is actually loaded. Calling
+     pause()+load() on an idle element several times a turn (child
+     speaks, Santa answers) churns Android's audio mode and is one
+     of the things that froze weaker phones mid-handoff. */
+  if(audio.getAttribute("src")||!audio.paused){
+    try{audio.pause()}catch(e){}
+    audio.removeAttribute("src");
+    try{audio.load()}catch(e){} /* release the old clip fully */
+  }
   setSpeaking(false);
   if(typeof earSantaStopped==="function")earSantaStopped();
 }
@@ -1049,9 +1057,12 @@ function stopSanta(){
    praise, follow-up questions, the Nice List, wishes and goodbye.
    Every reply is routed to a recorded clip FIRST: exact line match,
    then pattern match for personalized lines (the caption keeps the
-   child's name/wish; the recorded line carries the sentence). The
-   line with no recording is shown as caption text ONLY — no device
-   voice, no robot, no second Santa ever speaks in the call. */
+   child's name/wish; the recorded line carries the sentence). A
+   line with no recording — or a clip that fails to load or play —
+   is still SPOKEN aloud by Santa's fallback voice (deep, warm,
+   male register, pitched down), never left as silent captions:
+   seeing Santa answer while hearing nothing is the worst failure
+   of all. The recorded voice stays primary whenever it can play. */
 var SANTA_CLIPS = {
  "greeting": "Ho ho ho! Merry Christmas! It's Santa Claus, calling all the way from the North Pole. I've been hoping you'd call! Tell me, what are you wishing for this year?",
  "goodbye": "Merry Christmas! Be good, be kind, and I will see you on Christmas Eve. Ho ho ho!",
@@ -1405,7 +1416,7 @@ function clipForText(text,opts){
 var clipCache={},clipCacheOrder=[],clipFetching={},nowPlayingFile="";
 var CLIP_CACHE_MAX=20;
 function clipPath(file){return "assets/"+file+".mp3"}
-function cacheClip(file){
+function cacheClip(file,retried){
   if(clipCache[file]){
     var i=clipCacheOrder.indexOf(file);
     if(i>-1){clipCacheOrder.splice(i,1);clipCacheOrder.push(file)}
@@ -1413,10 +1424,24 @@ function cacheClip(file){
   }
   if(clipFetching[file])return clipFetching[file];
   if(!window.fetch||!window.URL||!URL.createObjectURL)return Promise.resolve(null);
-  var p=fetch(clipPath(file)).then(function(r){
+  var p=fetch(clipPath(file),retried?{cache:"no-store"}:undefined).then(function(r){
     if(!r.ok)throw new Error("clip "+r.status);
-    return r.blob();
-  }).then(function(b){
+    return r.arrayBuffer();
+  }).then(function(buf){
+    /* Voice clips are published as base64 text (the publish route is
+       text-only); decode to the real MP3 here. If a real MP3 is ever
+       served instead (ID3 / frame sync), use it as-is. */
+    var head=new Uint8Array(buf.slice(0,3));
+    var b;
+    if((head[0]===0x49&&head[1]===0x44&&head[2]===0x33)||(head[0]===0xFF&&(head[1]&0xE0)===0xE0)){
+      b=new Blob([buf],{type:"audio/mpeg"});
+    }else{
+      var txt=new TextDecoder().decode(buf).replace(/\s+/g,"");
+      var bin=atob(txt),bytes=new Uint8Array(bin.length);
+      for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+      b=new Blob([bytes],{type:"audio/mpeg"});
+    }
+    if(!b||b.size<2000)throw new Error("clip too small");
     var u=URL.createObjectURL(b);
     clipCache[file]=u;clipCacheOrder.push(file);
     while(clipCacheOrder.length>CLIP_CACHE_MAX){
@@ -1427,7 +1452,14 @@ function cacheClip(file){
     }
     delete clipFetching[file];
     return u;
-  }).catch(function(){delete clipFetching[file];return null});
+  }).catch(function(){
+    delete clipFetching[file];
+    /* One repair retry, bypassing any bad cached copy, before the
+       caller falls back to streaming / spoken fallback. */
+    if(!retried)return new Promise(function(res){setTimeout(res,600)})
+      .then(function(){return cacheClip(file,true)});
+    return null;
+  });
   clipFetching[file]=p;
   return p;
 }
@@ -1462,11 +1494,13 @@ document.addEventListener("pointerdown",function warm(){
    unlocks it, so every later line may play on its own. */
 var santaVoiceUnlocked=false,santaVoicePriming=false;
 function unlockSantaVoice(){
+  if(typeof primeSantaTTS==="function"&&!scene.classList.contains("speaking"))
+    primeSantaTTS();
   if(santaVoiceUnlocked||santaVoicePriming)return;
   if(nowPlayingFile||scene.classList.contains("speaking"))return;
   santaVoicePriming=true;
   audio.muted=true;audio.volume=0;
-  audio.src=clipPath("hoho");
+  audio.src=clipCache["hoho"]||"data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
   var done=function(ok){
     santaVoicePriming=false;
     if(ok)santaVoiceUnlocked=true;
@@ -1474,7 +1508,7 @@ function unlockSantaVoice(){
        have taken it over meanwhile, and pausing that would mute
        Santa mid-sentence. */
     if(!nowPlayingFile&&!scene.classList.contains("speaking")&&
-       String(audio.currentSrc||audio.src||"").indexOf("hoho")>-1){
+       String(audio.currentSrc||audio.src||"").indexOf("data:audio")===0||String(audio.currentSrc||audio.src||"").indexOf("blob:")===0){
       try{audio.pause()}catch(e){}
       audio.removeAttribute("src");
       try{audio.load()}catch(e){}
@@ -1503,9 +1537,163 @@ function replaySantaVoice(){
 }
 $("caption").addEventListener("click",function(){replaySantaVoice()});
 
+
+/* ---------- Santa's spoken fallback voice ----------
+   Recorded clips are primary. When a line has no recording (a
+   personalized answer with the child's name/wish in it) or a clip
+   fails to load/play, Santa still says it OUT LOUD in a deep warm
+   male register — never caption-only silence, never a female or
+   system-prompt voice. Android hardening: the voice is primed
+   inside the call tap, long lines are split into short chunks
+   (Android TTS stalls on long utterances), every chunk has a
+   watchdog so a missing onend can never freeze the call or keep
+   the mic off, and a paused synth is nudged back with resume(). */
+var santaTTS={primed:false,voice:null,timer:null,keepalive:null,activeSeq:0};
+function pickSantaVoice(){
+  if(!window.speechSynthesis||!speechSynthesis.getVoices)return null;
+  var voices=[];
+  try{voices=speechSynthesis.getVoices()||[]}catch(e){}
+  if(!voices.length)return null;
+  var male=/\bmale\b|david|guy|christopher|eric|daniel|alex|fred|thomas|george|james|ryan|brian|matthew|justin|joey|kevin|rishi|arthur|brian/i;
+  var female=/\bfemale\b|zira|samantha|karen|moira|fiona|veena|aria|jenny|michelle|ana\b|emma|joanna|salli|kendra|kimberly|amy|nicole|google us english/i;
+  var best=null,bestScore=-99;
+  voices.forEach(function(v){
+    var name=v.name||"",lang=(v.lang||"").toLowerCase(),score=0;
+    if(lang.indexOf("en")===0)score+=3;
+    if(lang==="en-us")score+=1;
+    if(male.test(name))score+=7;
+    if(female.test(name))score-=12;
+    if(v.default)score+=1;
+    if(v.localService)score+=1;
+    if(score>bestScore){bestScore=score;best=v}
+  });
+  return bestScore>-5?best:null;
+}
+if(window.speechSynthesis){
+  try{speechSynthesis.onvoiceschanged=function(){
+    santaTTS.voice=pickSantaVoice()||santaTTS.voice;
+  }}catch(e){}
+}
+function primeSantaTTS(){
+  if(santaTTS.primed||!window.speechSynthesis||!window.SpeechSynthesisUtterance)return;
+  santaTTS.primed=true;
+  try{
+    var u=new SpeechSynthesisUtterance("Ho");
+    u.volume=0;u.rate=1;u.pitch=0.55;
+    var v=pickSantaVoice();if(v){u.voice=v;santaTTS.voice=v}
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+function cancelSantaTTS(){
+  if(santaTTS.timer){clearTimeout(santaTTS.timer);santaTTS.timer=null}
+  if(santaTTS.keepalive){clearInterval(santaTTS.keepalive);santaTTS.keepalive=null}
+  var wasActive=!!santaTTS.activeSeq;
+  santaTTS.activeSeq=0;
+  if(window.speechSynthesis&&(wasActive||speechSynthesis.speaking||speechSynthesis.pending)){
+    try{speechSynthesis.cancel()}catch(e){}
+  }
+}
+function santaVoiceChunks(text){
+  var clean=String(text||"")
+    .replace(/[^\x20-\x7E\u2019]/g," ")
+    .replace(/\s+--\s+|\s+-\s+/g,", ")
+    .replace(/\s+/g," ").trim();
+  if(!clean)return[];
+  var parts=clean.match(/[^.!?]+[.!?]+["']?|[^.!?]+$/g)||[clean];
+  var chunks=[],cur="";
+  parts.forEach(function(part){
+    part=part.trim();if(!part)return;
+    while(part.length>150){
+      var cut=part.lastIndexOf(" ",150);
+      if(cut<60)cut=150;
+      if(cur){chunks.push(cur);cur=""}
+      chunks.push(part.slice(0,cut).trim());
+      part=part.slice(cut).trim();
+    }
+    if(cur&&(cur+" "+part).length>150){chunks.push(cur);cur=part}
+    else cur=cur?(cur+" "+part):part;
+  });
+  if(cur)chunks.push(cur);
+  return chunks;
+}
+function speakTextAloud(text,seq,done){
+  var finished=false;
+  function finish(){
+    if(finished)return;finished=true;
+    if(santaTTS.timer){clearTimeout(santaTTS.timer);santaTTS.timer=null}
+    if(santaTTS.keepalive){clearInterval(santaTTS.keepalive);santaTTS.keepalive=null}
+    if(santaTTS.activeSeq===seq)santaTTS.activeSeq=0;
+    if(seq===speechSeq&&done)done();
+  }
+  if(call.muted||!window.speechSynthesis||!window.SpeechSynthesisUtterance){
+    /* No speech engine at all on this device: caption + timed turn
+       is the only option left, and the mic still comes back. */
+    santaTTS.timer=setTimeout(finish,
+      call.muted?250:Math.min(2500,Math.max(900,String(text).length*35)));
+    return;
+  }
+  var chunks=santaVoiceChunks(text);
+  if(!chunks.length){santaTTS.timer=setTimeout(finish,250);return}
+  santaTTS.activeSeq=seq;
+  santaTTS.keepalive=setInterval(function(){
+    if(seq!==speechSeq){
+      if(santaTTS.keepalive){clearInterval(santaTTS.keepalive);santaTTS.keepalive=null}
+      return;
+    }
+    try{if(speechSynthesis.paused)speechSynthesis.resume()}catch(e){}
+  },4000);
+  var idx=0;
+  function nextChunk(){
+    if(finished)return;
+    if(seq!==speechSeq){finish();return}
+    if(idx>=chunks.length){finish();return}
+    var chunk=chunks[idx++];
+    var u=new SpeechSynthesisUtterance(chunk);
+    var v=santaTTS.voice||pickSantaVoice();
+    if(v){u.voice=v;santaTTS.voice=v}
+    u.lang=(v&&v.lang)||"en-US";
+    u.pitch=0.55; /* deep Santa register, even on a default voice */
+    u.rate=0.92;u.volume=1;
+    var advanced=false,retried=false;
+    function advance(){
+      if(advanced)return;advanced=true;
+      if(santaTTS.timer){clearTimeout(santaTTS.timer);santaTTS.timer=null}
+      santaTTS.timer=setTimeout(nextChunk,60);
+    }
+    u.onend=advance;
+    u.onerror=function(e){
+      var err=e&&e.error;
+      if(err==="interrupted"||err==="canceled"){advanced=true;return}
+      if((err==="audio-busy"||err==="network")&&!retried&&seq===speechSeq){
+        retried=true;idx--; /* say this chunk again after a beat */
+        if(santaTTS.timer){clearTimeout(santaTTS.timer);santaTTS.timer=null}
+        santaTTS.timer=setTimeout(nextChunk,700);
+        return;
+      }
+      advance();
+    };
+    /* Watchdog: Android TTS sometimes never fires onend. The cap is
+       generous enough not to talk over himself, and it guarantees
+       the turn ends and the mic comes back — no freeze. */
+    santaTTS.timer=setTimeout(advance,Math.min(20000,3000+chunk.length*115));
+    try{speechSynthesis.speak(u)}catch(e){advance()}
+  }
+  var wasBusy=false;
+  try{wasBusy=!!(speechSynthesis.speaking||speechSynthesis.pending)}catch(e){}
+  if(wasBusy){try{speechSynthesis.cancel()}catch(e){}}
+  /* Settle gap after the mic abort / a cancel: starting speech in
+     the same instant Android switches audio mode can swallow the
+     first words or hang the handoff. */
+  var gap=180;
+  if(typeof ear!=="undefined"&&ear&&ear.lastAbortAt)
+    gap=Math.max(gap,240-(Date.now()-ear.lastAbortAt));
+  if(wasBusy)gap=Math.max(gap,140);
+  santaTTS.timer=setTimeout(nextChunk,gap);
+}
+
 /* Play recorded clips back to back (main line + follow-up question).
-   A missing clip is skipped; caption text only if no recorded clip
-   can play at all. */
+   A clip that cannot load or play is SPOKEN by the fallback voice
+   instead — Santa is never silently mouthing captions. */
 function speakClips(keys,text,done){
   caption("Santa",text); memory.lastSantaLine=text;
   memory.lastClipKeys=keys.slice();
@@ -1514,7 +1702,7 @@ function speakClips(keys,text,done){
   earSantaSpeaking(text);      /* mic pauses while he talks — no chop */
   var seq=speechSeq;
   var idx=0,finished=false,playedAny=false,playBlocked=false;
-  var safety=setTimeout(finish,180000);
+  var safety=setTimeout(finish,75000);
   function finish(){
     if(finished||seq!==speechSeq)return;
     finished=true;clearTimeout(safety);
@@ -1527,8 +1715,8 @@ function speakClips(keys,text,done){
   function failAll(){
     if(finished||seq!==speechSeq)return;
     finished=true;clearTimeout(safety);nowPlayingFile="";
-    speakDynamic(text,done);
-    if(playBlocked&&call.on){
+    speakDynamic(text,done); /* speaks aloud, never caption-only */
+    if(playBlocked&&call.on&&!window.speechSynthesis){
       /* The phone refused to play his voice without a tap. Say so
          plainly and let one tap on Santa replay this exact line —
          never leave him silently mouthing captions. */
@@ -1548,30 +1736,65 @@ function speakClips(keys,text,done){
     var go=function(url){
       if(settled||finished||seq!==speechSeq)return;
       settled=true;
-      playClip(file,url||clipPath(file),!url);
+      if(url){playClip(file,url,0);return}
+      /* Clips are base64 text on the server — never stream that into
+         the audio element. Re-decode through the cache; if that
+         still fails, Santa speaks the line aloud instead. */
+      delete clipCache[file];
+      cacheClip(file).then(function(u){
+        if(finished||seq!==speechSeq)return;
+        if(u)playClip(file,u,1);
+        else if(!playedAny&&idx>=keys.length)failAll();
+        else{
+          var spoken=SANTA_CLIPS[file];
+          if(spoken&&!call.muted){setSpeaking(true,spoken,"timed");speakTextAloud(spoken,seq,function(){setTimeout(next,90)})}
+          else next();
+        }
+      });
     };
-    cacheClip(file).then(go);
-    setTimeout(function(){go(null)},4000);
+    /* First clip waits a beat for the mic teardown to settle, so
+       playback never starts inside Android's audio-mode switch. */
+    var gapMs=0;
+    if(idx===1&&typeof ear!=="undefined"&&ear&&ear.lastAbortAt)
+      gapMs=Math.max(0,240-(Date.now()-ear.lastAbortAt));
+    cacheClip(file).then(function(url){
+      if(gapMs)setTimeout(function(){go(url)},gapMs);else go(url);
+    });
+    setTimeout(function(){go(null)},4000+gapMs);
   }
-  function playClip(file,src,isStream){
+  function playClip(file,src,attempt){
     if(finished||seq!==speechSeq)return;
     if(audio._stallTimer){clearTimeout(audio._stallTimer);audio._stallTimer=null}
     nowPlayingFile=file;
     audio.volume=1;audio.muted=false;
     try{audio.playbackRate=1}catch(e){}
     var started=false,advanced=false;
+    /* Hard per-clip deadline: waiting/stalled events may re-arm the
+       stall watch, but nothing may keep Santa "Talking" (and the mic
+       off) forever. Tightened once the clip duration is known. */
+    var hardTimer=setTimeout(function(){
+      if(seq===speechSeq&&!advanced)clipFailed();
+    },60000);
+    var clearTimers=function(){
+      if(audio._stallTimer){clearTimeout(audio._stallTimer);audio._stallTimer=null}
+      if(hardTimer){clearTimeout(hardTimer);hardTimer=null}
+    };
     var advance=function(){
       if(advanced||finished||seq!==speechSeq)return;
-      advanced=true;
-      if(audio._stallTimer){clearTimeout(audio._stallTimer);audio._stallTimer=null}
+      advanced=true;clearTimers();
       setTimeout(next,90); /* tiny natural breath between lines */
     };
     var clipFailed=function(){
       if(advanced||finished||seq!==speechSeq)return;
-      advanced=true;
-      if(audio._stallTimer){clearTimeout(audio._stallTimer);audio._stallTimer=null}
-      if(!playedAny&&idx>=keys.length)failAll();
-      else next();
+      advanced=true;clearTimers();
+      if(!playedAny&&idx>=keys.length){failAll();return}
+      /* This clip would not play: Santa says its words aloud in the
+         fallback voice, then the sequence carries on. */
+      var spoken=SANTA_CLIPS[file];
+      if(spoken&&!call.muted){
+        setSpeaking(true,spoken,"timed");
+        speakTextAloud(spoken,seq,function(){setTimeout(next,90)});
+      }else next();
     };
     var lastArm=0;
     var armStallWatch=function(){
@@ -1585,11 +1808,26 @@ function speakClips(keys,text,done){
         if(seq===speechSeq&&!audio.ended)clipFailed();
       },7000);
     };
+    audio.onloadedmetadata=function(){
+      if(audio.duration&&isFinite(audio.duration)&&hardTimer){
+        clearTimeout(hardTimer);
+        hardTimer=setTimeout(function(){
+          if(seq===speechSeq&&!advanced)clipFailed();
+        },Math.min(60000,audio.duration*1000+12000));
+      }
+    };
     audio.onended=advance;
     audio.onerror=function(){
-      /* Blob URL hiccup: one retry streaming the file directly. */
-      if(!isStream&&seq===speechSeq&&!advanced){
-        playClip(file,clipPath(file),true);return;
+      /* Repair retries: blob -> direct stream -> cache-busting
+         stream. Only after all three does the spoken fallback run. */
+      if(attempt<2&&seq===speechSeq&&!advanced){
+        clearTimers();
+        delete clipCache[file];
+        cacheClip(file).then(function(u){
+          if(seq!==speechSeq||advanced)return;
+          if(u)playClip(file,u,attempt+1);else clipFailed();
+        });
+        return;
       }
       clipFailed();
     };
@@ -1615,7 +1853,15 @@ function speakClips(keys,text,done){
              refused too. Fail to the tap-to-hear prompt instead. */
           playBlocked=true;clipFailed();return;
         }
-        if(!isStream){playClip(file,clipPath(file),true);return}
+        if(attempt<2){
+          clearTimers();
+          delete clipCache[file];
+          cacheClip(file).then(function(u){
+            if(seq!==speechSeq||advanced)return;
+            if(u)playClip(file,u,attempt+1);else clipFailed();
+          });
+          return;
+        }
         clipFailed();
       });
       armStallWatch();
@@ -1630,32 +1876,38 @@ function speakClips(keys,text,done){
     };
     audio.addEventListener("canplaythrough",onReady);
     audio.addEventListener("canplay",onReady);
-    setTimeout(onReady,isStream?1800:900);
+    setTimeout(onReady,attempt>0?1800:900);
     try{audio.load()}catch(e){}
   }
   next();
 }
 function speakRecorded(file,text,done){speakClips([file],text,done)}
-/* NO second voice, ever. There is no speech-synthesis fallback in
-   this call: every spoken word is the recorded Santa, and a line
-   with no recording (a math answer, a spelling, a personalized
-   follow-up) is shown as caption text only while Santa keeps
-   listening, so the child can answer it right away. If Santa did
-   not hear, Santa himself says the recorded snow-ears line. */
+/* Personalized line, or a recorded clip that failed: Santa SPEAKS
+   it aloud in the deep fallback voice. Caption-only is gone — the
+   child always hears an answer. The mic pauses while he talks and
+   comes back on its own when he finishes, exactly like a clip. */
 function speakDynamic(text,done){
   caption("Santa",text); memory.lastSantaLine=text;
+  if(call.muted){
+    stopSanta();
+    var mseq=speechSeq;
+    setTimeout(function(){
+      if(mseq!==speechSeq)return;
+      if(done)done();
+      santaFinishedSpeaking();
+    },300);
+    return;
+  }
   stopSanta(); /* never talk over a recorded line still playing */
   var seq=speechSeq;
-  setSpeaking(false);
-  ear.mode=call.on?"listening":"off";
-  updateEarUI();
-  var delay=call.muted?300:Math.min(2500,Math.max(1000,text.length*35));
-  setTimeout(function(){
+  earSantaSpeaking(text); /* mic pauses while he talks — no chop */
+  setSpeaking(true,text,"timed");
+  speakTextAloud(text,seq,function(){
     if(seq!==speechSeq)return; /* a newer turn took over */
+    setSpeaking(false);
     if(done)done();
-    santaFinishedSpeaking();
-  },delay);
-  ensureEar();
+    santaFinishedSpeaking(); /* mic comes back on its own */
+  });
 }
 
 /* ---------- Jingle ringtone + song (WebAudio bells) ---------- */
@@ -1806,11 +2058,11 @@ function renderPaywall(){
   PLANS.forEach(function(p){
     var b=document.createElement("a");b.className="btn "+(p===PLANS[1]?"btn-cashapp":"btn-ghost");
     b.style.width="100%";b.style.marginTop="10px";
-    b.href=stripeLink(p.price);b.target="_blank";b.rel="noopener";
+    b.href=CASHAPP_BASE+"/"+p.price.toFixed(2);b.target="_blank";b.rel="noopener";
     b.innerHTML='<span class="cashmark" aria-hidden="true">$</span> '+p.label+" · "+money(p.price)+(p.tag?" ★ "+p.tag:"");
     b.onclick=function(){
       $("paywall").classList.remove("on");
-      openCheckout({title:p.label,price:p.price,mins:p.mins,premium:!!p.premium,fromCall:true},false);
+      openCheckout({title:p.label,price:p.price,mins:p.mins,premium:!!p.premium,fromCall:true},true);
     };
     box.appendChild(b);
   });
@@ -1873,9 +2125,9 @@ $("bundleBtn").onclick=function(){
   $("ended").classList.remove("on");
   startCall(bundleMins*60,bundleTitle);
 };
-/* Paid-call activation: Start my call is enabled only after Stripe
-   payment is verified by the worker; then the call starts (or the
-   running preview keeps going). No codes anywhere in the flow. */
+/* Paid-call activation: tap Start my call after paying in Cash App
+   and the call starts (or the running preview keeps going) right
+   away. No codes anywhere in the flow. */
 function activatePaidCall(item){
   $("checkout").classList.remove("on");
   if(item.calls&&item.calls>1){
@@ -1981,8 +2233,8 @@ function pick(key,arr){
 }
 function say(text,opts){
   opts=opts||{};
-  /* Recorded Santa voice first — same voice as the greeting. Only a
-     line no recording can say is caption text only, never spoken. */
+  /* Recorded Santa voice first — same voice as the greeting. A line
+     no recording can say is spoken aloud by the fallback voice. */
   var clip=clipForText(text,opts);
   if(!clip&&memory.history.some(function(h){return h.role==="santa"&&h.text===text})){
     var openers=["Ho ho ho! ","Well now"+nm()+", ","Oh, I do love chatting with you"+nm()+". ",
@@ -2009,9 +2261,9 @@ function sayRec(file,text,opts){
   speakRecorded(file,text,opts.done);
   return true;
 }
-/* Recorded Santa line first (his real voice), then a short spoken
-   follow-up question — used wherever a recorded clip matches, so the
-   personalized part is caption text only, never another voice. */
+/* Recorded Santa line first (his real voice), then the follow-up
+   question — recorded when a clip matches, otherwise spoken aloud
+   by the deep fallback voice so it is always heard. */
 function sayRecThen(file,text,follow,opts){
   opts=opts||{};
   memory.history.push({role:"santa",text:text+(follow?(" "+follow):"")});
@@ -2167,8 +2419,23 @@ function childSays(raw,display,fromVoice){
   clearMicAlert(); /* contact made — any can't-hear hint comes down */
   if(fromVoice)heardCaption(text);
   else caption(memory.name||"You",display||text);
-  earTurnTaken(); /* drop any half-heard buffer; ear stays live for barge-in */
+  earTurnTaken(); /* drop any half-heard buffer */
   stopSanta();
+  /* Pause the ear NOW, not when Santa's line starts ~100ms later:
+     starting/stopping recognition around his first words is what
+     chopped playback and froze the handoff on Android. Santa's
+     answer (clip or spoken fallback) restarts listening itself. */
+  if(typeof pauseEarForSanta==="function"){
+    ear.mode="speaking";pauseEarForSanta();updateEarUI();
+    setTimeout(function(){
+      /* Safety net: if no Santa line ever started, never leave the
+         ear parked in "speaking" — hand listening back. */
+      if(call.on&&ear.mode==="speaking"&&
+         !scene.classList.contains("speaking")&&!nowPlayingFile&&
+         !(typeof santaTTS!=="undefined"&&santaTTS.activeSeq))
+        santaFinishedSpeaking();
+    },9000);
+  }
   setExpression("listening",900); setSantaState("\uD83C\uDFA4 I hear you");
   memory.turns++;
   memory.history.push({role:"child",text:text});
@@ -2698,7 +2965,7 @@ function wishOrNice(){
 }
 /* Direct questions get direct answers — first, in plain words,
    with no covering question tacked on. Recorded clips are used
-   where Santa already has the line; new answers are caption text. */
+   where Santa already has the line; new answers are spoken aloud. */
 function directAnswer(t,original,m){
   var q=original.trim().toLowerCase();
   if(m("how many reindeer","reindeer names","names of the reindeer","names of your reindeer","what are your reindeer called","which reindeer"))
@@ -3503,7 +3770,8 @@ var ear={session:null,mode:"off", /* off | listening | speaking */
      the screen cheerfully says Listening. Count the empty cycles so
      that state is caught, explained, and retried — never silent. */
   emptyCycles:0,quickCycles:0,captureRetries:0,retryTimer:null,
-  listeningSince:0,lastSpeechAt:0,hintAt:0};
+  listeningSince:0,lastSpeechAt:0,hintAt:0,lastAbortAt:0,
+  networkStreak:0,gumTried:false,restartAt:0};
 var MIC_UNAVAILABLE_MSG="🎤 Santa can't hear you in this app. Open this page in Chrome and allow the microphone — or tap the keyboard button below to type.";
 var MIC_BLOCKED_MSG="🎤 The microphone is blocked. Allow microphone access for Chrome in your phone settings, then tap the mic button — or tap the keyboard button below to type.";
 function resetHandsFree(){
@@ -3515,6 +3783,7 @@ function resetHandsFree(){
   ear.lastSentText="";ear.lastSentAt=0;
   ear.emptyCycles=0;ear.quickCycles=0;ear.captureRetries=0;
   ear.listeningSince=0;ear.lastSpeechAt=0;ear.hintAt=0;
+  ear.lastAbortAt=0;ear.networkStreak=0;ear.gumTried=false;ear.restartAt=0;
   if(ear.retryTimer){clearTimeout(ear.retryTimer);ear.retryTimer=null}
   clearMicAlert();heardCaption("");
   updateEarUI();
@@ -3550,7 +3819,7 @@ function pauseEarForSanta(){
   if(ear.restartTimer){clearTimeout(ear.restartTimer);ear.restartTimer=null}
   if(ear.session){
     var s=ear.session;s.finished=true;clearEarTimers(s);
-    if(s.rec){try{s.rec.abort()}catch(e){}}
+    if(s.rec){try{s.rec.abort()}catch(e){}ear.lastAbortAt=Date.now()}
     ear.session=null;
   }
   rec=null;activeMic=null;listening=false;micStarting=false;
@@ -3581,30 +3850,40 @@ function scheduleEarRetry(){
     if(handsFree.micUnavailable)scheduleEarRetry();
   },9000);
 }
-/* Ask once per call, up front: an already-denied mic is reported in
-   the first second instead of after a silent failed session. */
 function earCallStarted(){
   if(!Rec||window.isSecureContext===false){showMicProblem("unavailable");return}
-  try{
-    if(navigator.permissions&&navigator.permissions.query){
-      navigator.permissions.query({name:"microphone"}).then(function(st){
-        if(st&&st.state==="denied"&&call.on)showMicProblem("blocked");
-      }).catch(function(){});
-    }
-  }catch(e){}
+  /* Do NOT hard-block on permissions.query alone: Android webviews
+     report "denied" for the microphone even when speech recognition
+     can still hear (different permission plumbing). Try listening;
+     a real refusal surfaces as not-allowed and is handled there,
+     with the getUserMedia repair attempt first. */
   ensureEar();
 }
 function ensureEar(){
   if(!call.on)return;
   if(!Rec||window.isSecureContext===false){showMicProblem("unavailable");return}
-  if(!earShouldRun()||ear.session||ear.restartTimer)return;
+  if(!earShouldRun()||ear.session)return;
+  if(ear.restartTimer){
+    /* A long fallback restart is pending but Santa is not talking:
+       listening should resume now, not seconds later. A short
+       settle delay (audio-mode switch) is left alone. */
+    if(ear.restartAt&&ear.restartAt-Date.now()>700&&
+       !scene.classList.contains("speaking")){
+      clearTimeout(ear.restartTimer);ear.restartTimer=null;ear.restartAt=0;
+    }else return;
+  }
   startEarSession();
 }
 function restartEarSoon(delay){
-  if(ear.restartTimer||ear.session)return;
+  if(ear.session)return;
+  delay=delay==null?250:delay;
+  var when=Date.now()+delay;
+  if(ear.restartTimer&&ear.restartAt&&ear.restartAt<=when)return;
+  if(ear.restartTimer)clearTimeout(ear.restartTimer);
+  ear.restartAt=when;
   ear.restartTimer=setTimeout(function(){
-    ear.restartTimer=null;ensureEar();
-  },delay==null?30:delay);
+    ear.restartTimer=null;ear.restartAt=0;ensureEar();
+  },delay);
 }
 function clearEarTimers(s){
   ["silenceTimer","watchdogTimer","maxTimer","deadTimer"].forEach(function(k){
@@ -3613,17 +3892,17 @@ function clearEarTimers(s){
 }
 function stopRecognition(){
   /* Call ended / preview over / cancel: ear fully off. */
-  if(ear.restartTimer){clearTimeout(ear.restartTimer);ear.restartTimer=null}
+  if(ear.restartTimer){clearTimeout(ear.restartTimer);ear.restartTimer=null;ear.restartAt=0}
   if(ear.retryTimer){clearTimeout(ear.retryTimer);ear.retryTimer=null}
   if(ear.session){
     var s=ear.session;s.finished=true;clearEarTimers(s);
-    if(s.rec){try{s.rec.abort()}catch(e){}}
+    if(s.rec){try{s.rec.abort()}catch(e){}ear.lastAbortAt=Date.now()}
     ear.session=null;
   }
   rec=null;activeMic=null;listening=false;micStarting=false;
   ear.mode="off";updateEarUI();
 }
-function scheduleAutoListen(){ensureEar()} /* compat: no delay any more */
+function scheduleAutoListen(){restartEarSoon(400)} /* settle, then listen */
 function startListening(){ensureEar()}     /* compat */
 function santaFinishedSpeaking(){
   if(scene.classList.contains("speaking"))return; /* follow-up line started */
@@ -3646,7 +3925,7 @@ function santaFinishedSpeaking(){
     if(call.on)setSantaState("🎤 Listening");
   }
   updateEarUI();
-  restartEarSoon(350); /* brief tail guard, then he is listening */
+  restartEarSoon(450); /* audio tail + mode-switch settle, then listening */
 }
 function earSantaSpeaking(text){
   ear.mode="speaking";ear.santaText=text||"";ear.santaStartedAt=Date.now();
@@ -3705,10 +3984,14 @@ function armSilenceTimer(s,ms){
     var text=(s.bestText||"").trim();
     s.finished=true;clearEarTimers(s);ear.session=null;
     rec=null;activeMic=null;listening=false;
-    if(s.rec){try{s.rec.abort()}catch(e){}} /* reset for the next turn */
+    if(s.rec){try{s.rec.abort()}catch(e){}ear.lastAbortAt=Date.now()}
     updateEarUI();
     if(text&&call.on)sendUtterance(text);
-    ensureEar(); /* fresh session at once — barge-in ready while he answers */
+    /* Do NOT restart recognition here: Santa answers in ~100ms and
+       would abort the new session at once — that start/stop churn
+       around his first words froze Android handoffs. His line
+       restarts listening when it ends; this is only a fallback. */
+    restartEarSoon(3000);
   },ms);
 }
 function finishEarSession(s){
@@ -3718,7 +4001,28 @@ function finishEarSession(s){
   rec=null;activeMic=null;listening=false;micStarting=false;
   var text=(s.bestText||"").replace(/\s+/g," ").trim();
   var err=s.error||"";
+  /* Android: restarting recognition before the old session's onend
+     throws InvalidState / audio-capture and can wedge the service.
+     When an error arrives before onend, hold the restart until
+     onend (which pulls it in) or a safe timeout passes. */
+  var minDelay=(s.rec&&!s.ended&&(err||s.selfAborted))?750:0;
   if(err==="not-allowed"||err==="service-not-allowed"){
+    /* Some Android webviews refuse recognition until the mic has
+       been granted through getUserMedia once. Try that repair once:
+       grab the mic, release it fully, settle, then listen again. */
+    if(!ear.gumTried&&call.on&&navigator.mediaDevices&&
+       navigator.mediaDevices.getUserMedia){
+      ear.gumTried=true;updateEarUI();
+      navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+        stream.getTracks().forEach(function(tr){tr.stop()});
+        ear.lastAbortAt=Date.now();
+        if(call.on&&handsFree.mic){
+          ear.mode=scene.classList.contains("speaking")?"speaking":"listening";
+          restartEarSoon(550);
+        }
+      }).catch(function(){if(call.on)showMicProblem("blocked")});
+      return;
+    }
     updateEarUI();showMicProblem("blocked");return;
   }
   if(err==="audio-capture"){
@@ -3728,7 +4032,7 @@ function finishEarSession(s){
     ear.captureRetries++;
     if(call.on&&handsFree.mic&&ear.captureRetries<=5){
       updateEarUI();
-      if(earShouldRun())restartEarSoon(700*ear.captureRetries);
+      if(earShouldRun())restartEarSoon(Math.max(minDelay,700*ear.captureRetries));
       return;
     }
     updateEarUI();showMicProblem("unavailable");return;
@@ -3739,7 +4043,9 @@ function finishEarSession(s){
        spoken over Santa count too: he stops and answers them. */
     if(ear.mode==="speaking"){stopSanta();ear.mode="listening"}
     sendUtterance(text);
-    updateEarUI();ensureEar();return;
+    updateEarUI();
+    restartEarSoon(3000); /* Santa's answer restarts listening; fallback only */
+    return;
   }
   /* A voice was heard but no words came through: Santa himself says
      so, in his recorded voice — never a system prompt. At most once
@@ -3760,12 +4066,12 @@ function finishEarSession(s){
      (mic held elsewhere / hung service), not that the child is
      quiet: back off instead of hammering the phone's audio mode,
      say so plainly, and point at the tap-a-question fallback. */
-  var delay=30,nowMs=Date.now();
+  var delay=Math.max(250,minDelay),nowMs=Date.now();
   var dur=s.createdAt?nowMs-s.createdAt:9999;
   if(ear.mode==="listening"&&!s.heardSpeech){
     ear.emptyCycles++;
     if(dur<900)ear.quickCycles++;else ear.quickCycles=0;
-    if(ear.quickCycles>=2)delay=Math.min(300*ear.quickCycles,1500);
+    if(ear.quickCycles>=2)delay=Math.max(delay,Math.min(400*ear.quickCycles,2500));
     if(ear.quickCycles>=6&&!ear.lastSpeechAt){
       updateEarUI();showMicProblem("unavailable");return;
     }
@@ -3777,9 +4083,15 @@ function finishEarSession(s){
     }
   }
   if(err==="network"||err==="service-not-available"||err==="language-not-supported"){
-    ear.failures++;
+    /* Android recognition needs the network. Back off hard instead
+       of hammering restarts (which freezes the audio path), say
+       what is wrong once, and keep retrying slowly — Santa keeps
+       speaking meanwhile and hearing recovers by itself. */
+    ear.failures++;ear.networkStreak++;
     if(!ear.everStarted&&ear.failures>=3){updateEarUI();showMicProblem("unavailable");return}
-    delay=Math.max(delay,Math.min(300*ear.failures,1200));
+    if(ear.networkStreak===3&&call.on)
+      micAlertCaption("\uD83C\uDFA4 Santa's hearing needs internet \u2014 check the connection, or tap a question below / type.");
+    delay=Math.max(delay,Math.min(600*Math.pow(2,ear.networkStreak-1),8000));
   }
   updateEarUI();
   if(earShouldRun())restartEarSoon(delay);
@@ -3787,6 +4099,7 @@ function finishEarSession(s){
 function startEarSession(){
   if(ear.session||!earShouldRun())return;
   var s={rec:null,bestText:"",echoText:"",stripPrefix:"",error:"",finished:false,
+    ended:false,selfAborted:false,
     started:false,barge:false,heardSpeech:false,speechStartedAt:0,createdAt:Date.now(),
     silenceTimer:null,watchdogTimer:null,maxTimer:null,deadTimer:null};
   ear.session=s;activeMic=s;micStarting=true;listening=false;
@@ -3797,7 +4110,7 @@ function startEarSession(){
   s.watchdogTimer=setTimeout(function(){
     if(s.finished||s.started)return;
     ear.failures++;
-    if(s.rec){try{s.rec.abort()}catch(e){}}
+    if(s.rec){s.selfAborted=true;try{s.rec.abort()}catch(e){}ear.lastAbortAt=Date.now()}
     if(!ear.everStarted&&ear.failures>=3){
       s.finished=true;clearEarTimers(s);
       if(ear.session===s)ear.session=null;
@@ -3818,7 +4131,7 @@ function startEarSession(){
     s.deadTimer=setTimeout(function(){
       if(s.finished||ear.session!==s||ear.mode!=="listening")return;
       if(s.bestText){armDeadTimer();return}
-      if(s.rec){try{s.rec.abort()}catch(e){}}
+      if(s.rec){s.selfAborted=true;try{s.rec.abort()}catch(e){}ear.lastAbortAt=Date.now()}
       finishEarSession(s);
     },9000);
   };
@@ -3830,7 +4143,7 @@ function startEarSession(){
   r.onstart=function(){
     if(ear.session!==s)return;
     s.started=true;micStarting=false;listening=true;
-    ear.everStarted=true;ear.failures=0;ear.captureRetries=0;
+    ear.everStarted=true;ear.failures=0;ear.captureRetries=0;ear.networkStreak=0;
     clearMicAlert();
     if(ear.mode==="listening"){listeningCaption();setSantaState("\uD83C\uDFA4 Listening")}
     if(!handsFree.announced){handsFree.announced=true;
@@ -3927,7 +4240,17 @@ function startEarSession(){
        Words already captured still get their answer in finish. */
     finishEarSession(s);
   };
-  r.onend=function(){finishEarSession(s)};
+  r.onend=function(){
+    s.ended=true;
+    if(s.finished){
+      /* Error path already handled this session and held the restart
+         back waiting for this onend — now it is safe to listen. */
+      if(ear.restartTimer&&ear.restartAt&&ear.restartAt-Date.now()>250)
+        restartEarSoon(180);
+      return;
+    }
+    finishEarSession(s);
+  };
   try{r.start()}catch(err){
     /* InvalidState/busy right after an abort: brief retry, then loop. */
     s.finished=true;clearEarTimers(s);
@@ -3936,7 +4259,7 @@ function startEarSession(){
     ear.failures++;
     if(!ear.everStarted&&ear.failures>=4){updateEarUI();showMicProblem("unavailable");return}
     updateEarUI();
-    if(earShouldRun())restartEarSoon(Math.min(120*ear.failures,600));
+    if(earShouldRun())restartEarSoon(Math.min(250+150*ear.failures,900));
   }
 }
 /* Mic button = off/on toggle only. Off mid-sentence still sends the
@@ -3948,7 +4271,7 @@ $("micBtn").onclick=function(){
     stopSanta();
     ear.mode="listening";ear.santaEndedAt=Date.now();
     listeningCaption();setSantaState("🎤 Listening");
-    updateEarUI();restartEarSoon(150);
+    updateEarUI();restartEarSoon(300);
     return;
   }
   if(handsFree.mic&&!handsFree.micDenied&&!handsFree.micUnavailable&&!handsFree.micBroken){
@@ -3974,6 +4297,28 @@ $("micBtn").onclick=function(){
   ensureEar();
   updateEarUI();
 };
+
+/* Ear health + recovery: Android stops recognition when the app is
+   backgrounded, the screen locks, or another app grabs the mic, and
+   it does not always tell us. A slow check plus visibility/focus
+   hooks restart listening whenever it should be running but is not,
+   so Santa recovers by himself with no button hunt. */
+setInterval(function(){
+  if(!call.on||document.hidden)return;
+  if(ear.mode==="listening"&&handsFree.mic&&!handsFree.micDenied&&
+     !handsFree.micUnavailable&&!ear.session)ensureEar();
+},4000);
+function earRecover(){
+  if(!call.on||document.hidden)return;
+  if(window.speechSynthesis&&speechSynthesis.paused&&
+     typeof santaTTS!=="undefined"&&santaTTS.activeSeq){
+    try{speechSynthesis.resume()}catch(e){}
+  }
+  if(ear.mode!=="speaking")restartEarSoon(400);
+}
+document.addEventListener("visibilitychange",earRecover);
+window.addEventListener("pageshow",earRecover);
+window.addEventListener("focus",earRecover);
 
 /* ---------- Camera self-view: on automatically, button is a toggle ----------
    One combined camera+mic permission request where possible (the audio
