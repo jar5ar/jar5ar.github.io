@@ -176,7 +176,12 @@ svg.santa .steam{opacity:.75;animation:steam 2.2s ease-in-out infinite}
    play. The only CSS motion is a barely-there camera breathing. */
 .santa-photo{position:absolute;inset:0;overflow:hidden;background:#160d08}
 .santa-photo img,.santa-photo video{position:absolute;inset:0;width:100%;height:100%;
-  display:block;object-fit:cover;object-position:50% 18%}
+  display:block;object-fit:cover;object-position:50% 18%;
+  transform-origin:50% 30%;animation:santaAlive 8s ease-in-out infinite alternate}
+@keyframes santaAlive{from{transform:scale(1.03) translateY(0)}to{transform:scale(1.09) translateY(-1.6%)}}
+/* If the video decoder stalls, hide the frozen frame: the poster
+   underneath keeps moving, so Santa is never a still photo. */
+#callScene.video-stuck .santa-photo video{opacity:0}
 /* No CSS motion on the video itself: scaling a full-screen video every
    frame is exactly what makes a low-end phone stutter and chop audio. */
 .santa-photo::after{content:"";position:absolute;inset:0;pointer-events:none;
@@ -199,26 +204,26 @@ a.btn{text-decoration:none}
 #call{position:fixed;inset:0;height:100dvh;z-index:40;display:none;flex-direction:column;
   background:radial-gradient(130% 80% at 50% 0%,#17503d,var(--pine) 60%,#062018)}
 #call.on{display:flex}
-/* Santa fills the whole screen like a real video call. Everything else
-   (caption, chips, controls) is a slim translucent overlay at the very
-   bottom, over his beard/chest — nothing ever covers his face. */
-#callScene{position:absolute;inset:0;overflow:hidden}
+/* Santa's video gets its own area. The title/timer bar sits ABOVE it
+   and the caption + controls sit BELOW it — no button, chip, caption
+   or panel is ever drawn over his face. */
+#callScene{position:relative;flex:1 1 auto;min-height:0;overflow:hidden}
 #callScene .garland{display:none} /* keep his face and the title clean */
 #callScene .santa-holder{position:absolute;inset:0;display:flex;justify-content:center;align-items:flex-end;cursor:pointer}
 #callScene svg.santa{height:100%;max-height:640px;width:auto;max-width:100%}
 #snow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
-.call-top{position:absolute;top:0;left:0;right:0;display:flex;align-items:flex-start;gap:10px;
-  padding:14px 16px;z-index:5;background:linear-gradient(180deg,#000a,transparent)}
+.call-top{flex:none;display:flex;align-items:center;gap:10px;
+  padding:8px 12px;background:#062018}
 .call-top .who{font-family:"Baloo 2";font-weight:800;font-size:21px;line-height:1.1}
 .call-top .where{color:var(--muted);font-weight:700;font-size:13px}
 .pill{background:#0009;border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-weight:800;font-size:14px}
 .pill.preview{color:#ffd98a;border-color:#f2b33d88}
 #previewBar{position:absolute;top:0;left:0;height:5px;background:linear-gradient(90deg,var(--gold),var(--red2));z-index:6;transition:width .5s linear}
-#pip{position:absolute;top:64px;right:10px;width:72px;height:96px;border-radius:14px;overflow:hidden;z-index:5;
-  border:2px solid #ffffff55;background:#0d2b21;box-shadow:0 12px 28px #000a}
+#pip{position:relative;flex:none;width:40px;height:50px;border-radius:10px;overflow:hidden;
+  border:2px solid #ffffff55;background:#0d2b21}
 #pip video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:none}
-#pip .you{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--muted);font-weight:800;font-size:12px}
-#pip .you svg{width:32px;height:32px;opacity:.8}
+#pip .you{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:var(--muted);font-weight:800;font-size:9px}
+#pip .you svg{width:18px;height:18px;opacity:.8}
 /* Captions: ONE small translucent subtitle pill at the very bottom of
    the video, FaceTime-style. The "You said" line stays visible above
    Santa's line so a misheard word is obvious, and both lines clamp —
@@ -235,22 +240,20 @@ a.btn{text-decoration:none}
 #caption.alert #captionLine{-webkit-line-clamp:4}
 #caption .who{color:var(--gold);font-family:"Baloo 2";font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin-right:6px}
 #caption.child .who{color:#5eeaa0}
-#notes{position:absolute;left:14px;top:74px;z-index:5;width:min(260px,72vw);background:#04150fe6;
-  border:1px solid #f2b33d66;border-radius:18px;padding:14px 16px;display:none;box-shadow:0 14px 30px #000a}
+#notes{width:min(420px,94vw);margin:0 auto 8px;background:#0a2a21;
+  border:1px solid #f2b33d66;border-radius:16px;padding:10px 14px;display:none;text-align:left}
 #notes.on{display:block}
 #notes h3{margin:0 0 8px;font-size:17px;color:#ffd98a}
 #notes ul{margin:0;padding-left:18px;font-weight:700;font-size:14px;line-height:1.55}
-/* Slim bottom overlay: subtitle pill + one small chip row + one row of
-   round call buttons. The type row is hidden until its keyboard icon
-   is tapped. Total height stays around 140px, all below Santa's chin. */
-.call-bottom{position:absolute;left:0;right:0;bottom:0;z-index:6;
-  padding:26px 10px calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
-  background:linear-gradient(0deg,#04150fd9,#04150f66 62%,transparent)}
-.chips{display:none;gap:5px;flex-wrap:wrap;justify-content:center;align-items:center;
-  margin:0 0 8px;padding:2px 0}
-/* Quick-tap chips never sit on Santa's face during a normal call.
-   They only appear if the mic cannot hear, as the tap fallback. */
-#call.mic-problem .chips{display:flex}
+/* Bottom bar BELOW the video: subtitle pill + one row of round call
+   buttons. The type row is hidden until its keyboard icon is tapped.
+   Nothing here can ever cover Santa's face. */
+.call-bottom{flex:none;
+  padding:8px 10px calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  background:#04150f;border-top:1px solid #ffffff1f}
+/* Quick-tap question chips are gone for good: they covered his face
+   whenever the mic struggled. Talking (or typing) is the way in. */
+.chips{display:none!important}
 .chips button{flex:0 1 auto;white-space:nowrap;padding:5px 9px;min-height:30px;border-radius:999px;
   background:#123f31e6;color:var(--cream);border:1px solid var(--line);font-weight:800;font-size:12.5px;
   }
@@ -300,7 +303,6 @@ a.btn{text-decoration:none}
   .plan.premium{grid-column:span 2}
   .gifts,.steps,.grid2{grid-template-columns:1fr}
   .window{display:none}
-  #pip{width:64px;height:86px;top:58px;right:10px}
   .tree{width:96px;height:180px}
   .fire{display:none}
   .call-top{gap:6px;padding:10px 12px}
@@ -308,7 +310,6 @@ a.btn{text-decoration:none}
   .call-top .where{white-space:normal;font-size:12px;line-height:1.3;max-width:168px}
   .pill{font-size:12.5px;padding:6px 10px;white-space:nowrap}
   #caption{font-size:13.5px;padding:5px 11px}
-  #notes{top:58px}
   .ctl{width:42px;height:42px}
   .ctl.end{width:54px}
   .controls{gap:6px}
@@ -316,6 +317,9 @@ a.btn{text-decoration:none}
 body.tab-hidden *,body.tab-hidden *::before,body.tab-hidden *::after{animation-play-state:paused!important}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01s!important;animation-iteration-count:1!important;transition-duration:.01s!important}
+  /* Santa's face moving IS the call — Samsung battery saver /
+     "remove animations" must not freeze him on a poster. */
+  .santa-photo img,.santa-photo video{animation-duration:8s!important;animation-iteration-count:infinite!important}
 }
 </style>
 </head>
@@ -415,25 +419,13 @@ body.tab-hidden *,body.tab-hidden *::before,body.tab-hidden *::after{animation-p
 <!-- ======== CALL SCREEN ======== -->
 <div id="call" role="dialog" aria-label="Video call with Santa Claus">
   <div id="previewBar" style="width:0"></div>
-  <div id="callScene">
-    <div class="garland" data-garland></div>
-    <div class="window"></div>
-    <div class="tree"><span class="star">★</span><i></i><i></i><i></i></div>
-    <div class="fire"></div>
-    <canvas id="snow"></canvas>
-    <div class="santa-holder" id="callSanta" data-santa title="Tap Santa"></div>
-    <div class="call-top">
-      <div style="flex:1;min-width:0">
-        <div class="who" id="ownerTapCall"><span class="live-dot" aria-hidden="true"></span>Santa Claus</div>
-        <div class="where">North Pole · <span id="santaState">Connecting…</span></div>
-      </div>
-      <span class="pill preview" id="remainPill" style="display:none"></span>
-      <span class="pill" id="timerPill">0:00</span>
+  <div class="call-top">
+    <div style="flex:1;min-width:0">
+      <div class="who" id="ownerTapCall"><span class="live-dot" aria-hidden="true"></span>Santa Claus</div>
+      <div class="where">North Pole · <span id="santaState">Connecting…</span></div>
     </div>
-    <div id="notes" aria-label="Santa's notes">
-      <h3>★ Santa's big book</h3>
-      <ul id="notesList"></ul>
-    </div>
+    <span class="pill preview" id="remainPill" style="display:none"></span>
+    <span class="pill" id="timerPill">0:00</span>
     <div id="pip" aria-label="Your camera preview">
       <video id="pipVideo" autoplay playsinline muted></video>
       <div class="you" id="pipYou">
@@ -442,7 +434,19 @@ body.tab-hidden *,body.tab-hidden *::before,body.tab-hidden *::after{animation-p
       </div>
     </div>
   </div>
+  <div id="callScene">
+    <div class="garland" data-garland></div>
+    <div class="window"></div>
+    <div class="tree"><span class="star">★</span><i></i><i></i><i></i></div>
+    <div class="fire"></div>
+    <canvas id="snow"></canvas>
+    <div class="santa-holder" id="callSanta" data-santa title="Tap Santa"></div>
+  </div>
   <div class="call-bottom">
+    <div id="notes" aria-label="Santa's notes">
+      <h3>★ Santa's big book</h3>
+      <ul id="notesList"></ul>
+    </div>
     <div id="caption" aria-live="polite">
       <div id="heardLine"></div>
       <div id="captionLine"><span class="who" id="captionWho">Santa</span><span id="captionText">Ho ho ho!</span></div>
@@ -621,7 +625,7 @@ function playSantaVideo(id,tries){
    moving. If the video is paused or its clock stops advancing (a
    stalled decode on a struggling phone), restart it instead of
    leaving a frozen Santa on screen. */
-var santaVideoWatch=null,santaVideoLastT=-1,santaVideoStuck=0;
+var santaVideoWatch=null,santaVideoLastT=-1,santaVideoStuck=0,santaVideoLastLoad=0;
 function startSantaVideoWatch(){
   stopSantaVideoWatch();
   santaVideoLastT=-1;santaVideoStuck=0;
@@ -629,19 +633,25 @@ function startSantaVideoWatch(){
     if(typeof call==="undefined"||!call.on||document.hidden)return;
     var v=document.getElementById("santaVideoCall");
     if(!v)return;
-    if(v.paused||v.ended){santaVideoStuck=0;playSantaVideo("santaVideoCall");return}
+    if(v.paused||v.ended){playSantaVideo("santaVideoCall");return}
     if(Math.abs(v.currentTime-santaVideoLastT)<0.05){
-      /* Clock not advancing — including readyState<2 (file never
-         loaded), which the old watchdog ignored, leaving a frozen
-         poster while "playing". Two stuck seconds: reload clean. */
       santaVideoStuck++;
       if(santaVideoStuck>=2){
-        santaVideoStuck=0;santaVideoLastT=-1;
-        try{v.load()}catch(e){}
+        /* Decoder stalled: show the moving poster instead of a frozen
+           frame, and nudge play(). Reloading (load()) over and over
+           is what kept him frozen — at most once per 12s, and only
+           when the file never loaded at all. */
+        scene.classList.add("video-stuck");
+        if(v.readyState<2&&Date.now()-santaVideoLastLoad>12000){
+          santaVideoLastLoad=Date.now();
+          try{v.load()}catch(e){}
+        }
         playSantaVideo("santaVideoCall");
-        return;
       }
-    }else santaVideoStuck=0;
+    }else{
+      santaVideoStuck=0;
+      scene.classList.remove("video-stuck");
+    }
     santaVideoLastT=v.currentTime;
   },1000);
 }
@@ -991,7 +1001,7 @@ function setExpression(name,ms){
     .forEach(function(c){scene.classList.remove(c)});
   clearTimeout(exprTimer);
   if(name) scene.classList.add("expr-"+name);
-  if(name==="listening"||name==="thinking") santaVideoRate(0.72);
+  if(name==="listening"||name==="thinking") santaVideoRate(0.85);
   else if(name==="laugh") santaVideoRate(1.12);
   if(name&&ms) exprTimer=setTimeout(function(){scene.classList.remove("expr-"+name)},ms);
 }
@@ -1029,7 +1039,7 @@ function setSpeaking(on,text,mode){
     if(!lip.raf&&scene.querySelector("svg.santa")) mouthLoop();
   }else{
     setMouth(.12);
-    santaVideoRate(call.on?0.72:0.65); /* listening: gentle nodding, visibly alive — 0.4 looked frozen */
+    santaVideoRate(call.on?0.85:0.8); /* listening: gentle nodding, visibly alive — 0.4 looked frozen */
     if(call.on) setSantaState("\uD83C\uDFA4 Listening");
   }
 }
@@ -1526,7 +1536,10 @@ function unlockSantaVoice(){
   setTimeout(function(){if(santaVoicePriming)done(false)},3000);
 }
 /* Any later tap is another chance to unlock if the first try lost. */
-document.addEventListener("pointerdown",function(){unlockSantaVoice()});
+document.addEventListener("pointerdown",function(){
+  unlockSantaVoice();
+  if(typeof call!=="undefined"&&call.on)playSantaVideo("santaVideoCall");
+});
 
 /* If the phone ever refuses Santa's voice, the refused line waits
    here and one tap on Santa (or his caption) replays it inside that
@@ -1544,7 +1557,7 @@ $("caption").addEventListener("click",function(){replaySantaVoice()});
 
 /* ---------- Recorded voice ONLY ----------
    Santa has ONE voice: his recorded clips. There is no robot /
-   speechSynthesis fallback anymore — personalized lines (child's
+   robot-voice fallback anymore — personalized lines (child's
    name/wish in the caption) are spoken by the closest recorded
    Santa line, and a clip that fails retries, then plays a rescue
    recorded clip, then asks for one tap. Never a second voice. */
@@ -1848,7 +1861,7 @@ var snowLastFrame=0;
 function snowLoop(){
   if(!snowOn||document.hidden)return;
   var nowMs=performance.now();
-  if(nowMs-snowLastFrame<50) /* ~20fps snow, Santa video first */{requestAnimationFrame(snowLoop);return}
+  if(nowMs-snowLastFrame<50){requestAnimationFrame(snowLoop);return} /* ~20fps snow, Santa video first */
   snowLastFrame=nowMs;
   var c=$("snow"),ctx=snowCtx;
   ctx.clearRect(0,0,c.width,c.height);ctx.fillStyle="#ffffff";
@@ -2028,7 +2041,7 @@ $("bundleBtn").onclick=function(){
   $("ended").classList.remove("on");
   startCall(bundleMins*60,bundleTitle);
 };
-/* Paid-call activation: tap Start my call after paying in Cash App
+/* Paid-call activation: tap Start my call after verified Stripe payment
    and the call starts (or the running preview keeps going) right
    away. No codes anywhere in the flow. */
 function activatePaidCall(item){
@@ -2318,11 +2331,8 @@ function childSays(raw,display,fromVoice){
   else caption(memory.name||"You",display||text);
   earTurnTaken(); /* drop any half-heard buffer */
   stopSanta();
-  /* Santa is about to answer, but the ear stays ON: if the caller
-     talks over his answer he stops and listens to them instead.
-     A session still running keeps running (its old words are
-     stripped so they cannot be heard twice); earSantaSpeaking
-     opens one if none is running. */
+  /* Santa answers now; the mic closes while he talks and reopens
+     fresh when he finishes (earSantaSpeaking/santaFinishedSpeaking). */
   ear.mode="speaking";updateEarUI();
   setTimeout(function(){
     /* Safety net: if no Santa line ever started, never leave the
@@ -3689,7 +3699,7 @@ function micUI(on){
   b.classList.toggle("off",!handsFree.mic||handsFree.micDenied||handsFree.micBroken||handsFree.micUnavailable);
   b.setAttribute("aria-label",!handsFree.mic?"Turn the microphone on":
     ear.mode==="listening"?"Listening — talk now. Tap to turn the microphone off":
-    ear.mode==="speaking"?"Santa is talking — just talk over him, or tap to interrupt":
+    ear.mode==="speaking"?"Santa is talking — tap to talk to him":
        "Microphone on — Santa listens hands-free. Tap to turn it off");
 }
 function updateEarUI(){
@@ -3697,7 +3707,6 @@ function updateEarUI(){
   c.classList.toggle("ear-listening",ear.mode==="listening"&&!!ear.session);
   c.classList.toggle("ear-speaking",ear.mode==="speaking");
   c.classList.toggle("ear-alert",handsFree.micDenied||handsFree.micBroken||handsFree.micUnavailable);
-  c.classList.toggle("mic-problem",handsFree.micDenied||handsFree.micBroken||handsFree.micUnavailable);
   micUI(!!ear.session);
 }
 function overlayBlocking(){
@@ -3747,6 +3756,9 @@ function scheduleEarRetry(){
 }
 function earCallStarted(){
   if(!Rec||window.isSecureContext===false){showMicProblem("unavailable");return}
+  /* Santa greets first; listening opens fresh when he finishes
+     (santaFinishedSpeaking). Do not start a session into his voice. */
+  if(scene.classList.contains("speaking")||ear.mode==="speaking")return;
   /* Do NOT hard-block on permissions.query alone: Android webviews
      report "denied" for the microphone even when speech recognition
      can still hear (different permission plumbing). Try listening;
@@ -3822,17 +3834,16 @@ function santaFinishedSpeaking(){
     if(call.on)setSantaState("🎤 Listening");
   }
   updateEarUI();
-  restartEarSoon(450); /* audio tail + mode-switch settle, then listening */
+  restartEarSoon(350); /* audio tail + mode-switch settle, then listening */
 }
 function earSantaSpeaking(text){
   ear.mode="speaking";ear.santaText=text||"";ear.santaStartedAt=Date.now();
-  /* Mic stays ON while he talks so the caller can talk over him:
-     he stops and listens (barge-in in onresult). If no session is
-     running, open one just after his first words so the start does
-     not clip them. A session already running is left alone — no
-     start/stop churn around his voice. */
-  if(ear.session){ear.session.echoText="";if(!ear.session.barge)ear.session.bestText=""}
-  else restartEarSoon(650);
+  /* Clean turn-taking: the mic is OFF while Santa talks and a FRESH
+     session opens the moment he finishes. Running recognition during
+     his line (barge-in) fed his own voice back as echo, killed
+     sessions, and left the answering session deaf on Android — he
+     could not hear a word. Tap the mic button to interrupt him. */
+  pauseEarForSanta();
   updateEarUI();
 }
 function earSantaStopped(){
@@ -3940,12 +3951,12 @@ function finishEarSession(s){
        retry a few times with growing pauses before saying so, and
        even then keep the slow self-heal retry running. */
     ear.captureRetries++;
-    if(call.on&&handsFree.mic&&ear.captureRetries<=5){
-      updateEarUI();
-      if(earShouldRun())restartEarSoon(Math.max(minDelay,700*ear.captureRetries));
-      return;
-    }
-    updateEarUI();showMicProblem("unavailable");return;
+    /* Mic busy is temporary (another app/call holding it): keep
+       retrying with a growing pause, capped — never give up. */
+    updateEarUI();
+    if(earShouldRun())
+      restartEarSoon(Math.max(minDelay,Math.min(700*ear.captureRetries,4000)));
+    return;
   }
   if(text&&call.on&&(ear.mode!=="speaking"||isBargeIn(text))){
     /* Recognition ended with words captured: that IS the end of the
@@ -3957,18 +3968,14 @@ function finishEarSession(s){
     restartEarSoon(3000); /* Santa's answer restarts listening; fallback only */
     return;
   }
-  /* A voice was heard but no words came through: Santa himself says
-     so, in his recorded voice — never a system prompt. At most once
-     per 25 seconds, and never for the echo tail of his own line. */
+  /* A voice was heard but no words came through: do NOT talk over
+     the caller with a "say that again" line — just keep listening
+     and show a small hint under the video. */
   if(!text&&ear.mode==="listening"&&s.heardSpeech&&call.on&&earShouldRun()&&
-     s.speechStartedAt&&s.speechStartedAt-ear.santaEndedAt>1200&&
-     Date.now()-ear.lastSnowEars>25000){
-    ear.lastSnowEars=Date.now();
-    heardCaption("");
-    updateEarUI();
-    speakRecorded("snowears",
-      "Ho ho ho! My ears are full of snow. Say that once more, nice and loud, and Santa will hear you!");
-    return;
+     s.speechStartedAt&&s.speechStartedAt-ear.santaEndedAt>1200){
+    var h=$("heardLine");
+    h.textContent="\uD83C\uDFA4 Santa heard you — say it once more, nice and loud";
+    h.classList.add("on");h.classList.remove("alert");h.dataset.kind="listening";
   }
   /* Silence, echo, no-speech, aborted, network: restart — but count
      the empty cycles. Sessions that die instantly over and over, or
@@ -3982,14 +3989,14 @@ function finishEarSession(s){
     ear.emptyCycles++;
     if(dur<900)ear.quickCycles++;else ear.quickCycles=0;
     if(ear.quickCycles>=2)delay=Math.max(delay,Math.min(400*ear.quickCycles,2500));
-    if(ear.quickCycles>=6&&!ear.lastSpeechAt){
-      updateEarUI();showMicProblem("unavailable");return;
-    }
+    /* Quick empty cycles are normal Android no-speech endings, not a
+       dead mic. Never give up and never switch to a "mic problem"
+       state — back off a little and keep listening. */
     if(ear.listeningSince&&nowMs-ear.listeningSince>16000&&
        ear.lastSpeechAt<ear.listeningSince&&nowMs-ear.hintAt>45000&&
        call.on&&handsFree.mic&&!handsFree.micDenied&&!handsFree.micUnavailable){
       ear.hintAt=nowMs;
-      micAlertCaption("\uD83C\uDFA4 Santa can't hear you yet — talk close to the phone, or tap a question below.");
+      micAlertCaption("\uD83C\uDFA4 Santa is listening — talk close to the phone, nice and loud.");
     }
   }
   if(err==="network"||err==="service-not-available"||err==="language-not-supported"){
@@ -3998,9 +4005,8 @@ function finishEarSession(s){
        what is wrong once, and keep retrying slowly — Santa keeps
        speaking meanwhile and hearing recovers by itself. */
     ear.failures++;ear.networkStreak++;
-    if(!ear.everStarted&&ear.failures>=3){updateEarUI();showMicProblem("unavailable");return}
     if(ear.networkStreak===3&&call.on)
-      micAlertCaption("\uD83C\uDFA4 Santa's hearing needs internet \u2014 check the connection, or tap a question below / type.");
+      micAlertCaption("\uD83C\uDFA4 Santa's hearing needs internet \u2014 check the connection, or tap the keyboard below to type.");
     delay=Math.max(delay,Math.min(600*Math.pow(2,ear.networkStreak-1),8000));
   }
   /* While Santa is mid-line, reopen the barge-in ear a little
@@ -4025,11 +4031,7 @@ function startEarSession(){
     if(s.finished||s.started)return;
     ear.failures++;
     if(s.rec){s.selfAborted=true;try{s.rec.abort()}catch(e){}ear.lastAbortAt=Date.now()}
-    if(!ear.everStarted&&ear.failures>=3){
-      s.finished=true;clearEarTimers(s);
-      if(ear.session===s)ear.session=null;
-      updateEarUI();showMicProblem("unavailable");return;
-    }
+    /* Session never started: recycle and retry, never give up. */
     finishEarSession(s);
   },2500);
   s.maxTimer=setTimeout(function(){ /* one turn never runs away */
@@ -4061,7 +4063,7 @@ function startEarSession(){
     clearMicAlert();
     if(ear.mode==="listening"){listeningCaption();setSantaState("\uD83C\uDFA4 Listening")}
     if(!handsFree.announced){handsFree.announced=true;
-      toast("Santa is listening — just talk, no buttons needed")}
+      toast("Santa is listening — just talk when he finishes")}
     updateEarUI();
   };
   r.onspeechstart=function(){
@@ -4072,7 +4074,7 @@ function startEarSession(){
     if(ear.mode==="listening")setSantaState("🎤 I hear you");
   };
   r.onspeechend=function(){
-    if(ear.session===s&&s.bestText&&ear.mode==="listening")armSilenceTimer(s,600);
+    if(ear.session===s&&s.bestText&&ear.mode==="listening")armSilenceTimer(s,800);
   };
   r.onnomatch=function(){if(ear.session===s)s.heardSpeech=true};
   r.onresult=function(e){
@@ -4135,7 +4137,7 @@ function startEarSession(){
       ear.mode="listening";
       setExpression("listening",900);
     }else if(ear.mode==="listening"&&!s.barge&&
-             Date.now()-ear.santaEndedAt<1500&&isEchoOf(heard,ear.santaText)){
+             Date.now()-ear.santaEndedAt<700&&isEchoOf(heard,ear.santaText)){
       var tail3=tailAfterEcho();
       if(!tail3)return; /* tail of Santa's last line still arriving */
       heard=tail3;
@@ -4145,7 +4147,7 @@ function startEarSession(){
     clearMicAlert();
     heardCaption(heard); /* live words while the child is still talking */
     setSantaState("🎤 I hear you");
-    armSilenceTimer(s,finals.length?500:650);
+    armSilenceTimer(s,finals.length?650:950);
   };
   r.onerror=function(e){
     if(ear.session!==s)return;
@@ -4171,7 +4173,6 @@ function startEarSession(){
     if(ear.session===s)ear.session=null;
     rec=null;activeMic=null;listening=false;micStarting=false;
     ear.failures++;
-    if(!ear.everStarted&&ear.failures>=4){updateEarUI();showMicProblem("unavailable");return}
     updateEarUI();
     if(earShouldRun())restartEarSoon(Math.min(250+150*ear.failures,900));
   }
@@ -4260,7 +4261,7 @@ function startCamera(auto){
   /* Video ONLY. Grabbing an audio track here can make speech
      recognition fail with audio-capture/busy on Android webviews —
      Santa's ear owns the microphone, the camera never touches it. */
-  gum({video:{facingMode:"user",width:{ideal:320},height:{ideal:240},frameRate:{ideal:15,max:20}},audio:false})
+  gum({video:{facingMode:"user",width:{ideal:256},height:{ideal:192},frameRate:{ideal:12,max:15}},audio:false})
     .then(function(stream){
       handsFree.cameraStarting=false;
       if(!handsFree.camera||(!call.on&&!$("ringing").classList.contains("on"))){
