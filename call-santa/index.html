@@ -371,9 +371,9 @@ body.tab-hidden *,body.tab-hidden *::before,body.tab-hidden *::after{animation-p
     <p class="sub">Start with the free 30-second preview. The 5-minute call is our recommended standard call.</p>
     <div class="plans" id="plans" role="radiogroup" aria-label="Call length and price"></div>
     <div class="hero-cta" style="margin-top:20px">
-      <a class="btn btn-cashapp" id="payBtn" href="https://cash.app/$jar5ar/4.99" target="_blank" rel="noopener"><span class="cashmark" aria-hidden="true">$</span> Pay securely · <span id="payBtnPrice">$4.99</span></a>
+      <a class="btn btn-cashapp" id="payBtn" href="https://buy.stripe.com/fZu7sEfNQ6N160Hg557wA03" target="_blank" rel="noopener"><span class="cashmark" aria-hidden="true">$</span> Pay securely · <span id="payBtnPrice">$4.99</span></a>
     </div>
-    <p class="hero-note">How paid calls work: tap a call length, tap <strong>Pay securely</strong>, pay <strong>$jar5ar</strong> the exact amount shown, then come back here and tap <strong>Start my call</strong>. No codes, no waiting. Payment is verified securely by Stripe.</p>
+    <p class="hero-note">How paid calls work: tap a call length, tap <strong>Pay securely</strong>, and pay through Stripe. Stripe brings you right back here and your call unlocks once payment is verified — then tap <strong>Start my call</strong>. No codes, no waiting.</p>
   </section>
 
   <section aria-labelledby="bookH">
@@ -393,7 +393,7 @@ body.tab-hidden *,body.tab-hidden *::before,body.tab-hidden *::after{animation-p
     <h2 id="giftH">Gift packages</h2>
     <p class="sub">Stock up for repeat calls all December, or hand your phone to a grandchild, niece or nephew for a premium call.</p>
     <div class="gifts" id="gifts"></div>
-    <p class="hero-note">Tap a gift package, pay with Cash App to <strong>$jar5ar</strong>, come back here and tap <strong>Start my call</strong>. No codes, no waiting. Bundle calls run one after another in the same visit, so keep this page open until you’ve used them. Payment is verified securely by Stripe.</p>
+    <p class="hero-note">Tap a gift package and pay securely through Stripe. You'll come right back here and tap <strong>Start my call</strong> once payment is verified. No codes, no waiting. Payment is verified securely by Stripe.</p>
   </section>
 
   <section aria-labelledby="howH">
@@ -485,21 +485,21 @@ body.tab-hidden *,body.tab-hidden *::before,body.tab-hidden *::after{animation-p
   </div>
 </div>
 
-<!-- ======== CHECKOUT (Cash App, then Start my call) ======== -->
+<!-- ======== CHECKOUT (Stripe, verified, then Start my call) ======== -->
 <div class="overlay" id="checkout" role="dialog" aria-label="Checkout">
   <div class="sheet">
     <span class="chip">★ Pay securely</span>
     <h2 id="coTitle">5-minute Santa call</h2>
     <div class="big-price" id="coPrice">$4.99</div>
-    <p id="coNote">Tap below to pay <strong>$4.99</strong> to <strong>$jar5ar</strong> in Cash App — the amount is pre-filled. Check the $cashtag before you send.</p>
+    <p id="coNote">Tap below to pay <strong>$4.99</strong> securely through Stripe.</p>
     <ol class="pay-steps">
-      <li>Tap <strong>Pay securely</strong> and pay the exact amount to <strong>$jar5ar</strong>.</li>
-      <li>Come back to this page.</li>
-      <li>Tap <strong>Start my call</strong> — Santa answers. No codes, no waiting.</li>
+      <li>Tap <strong>Pay securely</strong> and pay through Stripe.</li>
+      <li>Stripe brings you right back to this page.</li>
+      <li>Once payment is verified, tap <strong>Start my call</strong> — Santa answers. No codes, no waiting.</li>
     </ol>
-    <p class="co-hint" id="coHint">Tap Pay securely first, then come back here.</p>
+    <p class="co-hint" id="coHint">Tap Pay securely first — your call unlocks after Stripe verifies payment.</p>
     <button class="btn btn-call" id="coContinue" disabled>📞 Start my call</button>
-    <p class="co-hint">Payment is through Cash App to $jar5ar. Already paid? Don’t pay again — tap Pay securely to reopen it, come back, and tap Start my call.</p>
+    <p class="co-hint">Payment is verified securely by Stripe. Already paid? Don’t pay again — after paying, Stripe returns you here and Start my call unlocks.</p>
     <button class="btn btn-ghost" id="coClose">Not now</button>
   </div>
 </div>
@@ -535,18 +535,13 @@ body.tab-hidden *,body.tab-hidden *::before,body.tab-hidden *::after{animation-p
 <script>
 "use strict";
 /* ---------- Payments ----------
-   Simple, no codes: tap a plan, Cash App opens with the exact amount
-   to $jar5ar pre-filled (plain outbound link:
-   https://cash.app/$jar5ar/<amount>), the parent pays, comes back to
-   this page and taps "Start my call" — the paid call starts right
-   away. Nothing is submitted anywhere and no payment result comes
-   back to this page; payment itself happens in Cash App. */
-var CASHTAG = "$jar5ar";
-var CASHAPP_BASE = "https://cash.app/$jar5ar";
+   Secure, no codes: tap a plan, Stripe checkout opens with the exact
+   price, the parent pays, Stripe redirects back here with a real
+   session_id, and the call unlocks only after the verification
+   worker confirms with Stripe that the session is paid. */
 var STRIPE_LINKS={"2.99": "https://buy.stripe.com/bJeaEQ0SW7R59cT0677wA04", "4.99": "https://buy.stripe.com/fZu7sEfNQ6N160Hg557wA03", "8.99": "https://buy.stripe.com/7sYfZaeJM0oD60HdWX7wA05", "12.99": "https://buy.stripe.com/9B6eV66dgc7l74Lf117wA06", "19.99": "https://buy.stripe.com/9B6eV64589Zd88P2ef7wA07"};
 var SANTA_VERIFY_URL="https://call-santa-verify.jaredcraiter4.workers.dev";
 function stripeLink(price){return STRIPE_LINKS[price.toFixed(2)]||STRIPE_LINKS[String(price)]||"#";}
-
 var bundleLeft = 0, bundleMins = 5, bundleTitle = ""; /* extra bundle calls left this visit */
 
 var PLANS = [
@@ -594,8 +589,53 @@ function playSantaVideo(id){
   var v=document.getElementById(id);
   if(!v||document.hidden)return;
   if(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  /* Set the properties, not just the attributes: a muted attribute
+     written through innerHTML does not always set the muted property,
+     and an unmuted loop is exactly what autoplay rules block — Santa
+     sat frozen on his poster. Muted + inline always may play. */
+  v.muted=true; v.defaultMuted=true; v.playsInline=true;
+  v.setAttribute("muted",""); v.setAttribute("playsinline","");
   if(v.preload==="none")v.preload="auto";
-  var pr=v.play(); if(pr&&pr.catch)pr.catch(function(){});
+  if(!v.paused&&!v.ended)return;
+  var pr;
+  try{pr=v.play()}catch(e){pr=null}
+  if(pr&&pr.catch)pr.catch(function(){
+    /* One retry a beat later — the first play can lose a race with
+       the call screen opening on a slow phone. */
+    setTimeout(function(){
+      if(document.hidden||!v.paused)return;
+      v.muted=true;
+      var p2; try{p2=v.play()}catch(e){}
+      if(p2&&p2.catch)p2.catch(function(){});
+    },700);
+  });
+}
+/* Anti-freeze watchdog: while a call is up, Santa's loop must keep
+   moving. If the video is paused or its clock stops advancing (a
+   stalled decode on a struggling phone), restart it instead of
+   leaving a frozen Santa on screen. */
+var santaVideoWatch=null,santaVideoLastT=-1,santaVideoStuck=0;
+function startSantaVideoWatch(){
+  stopSantaVideoWatch();
+  santaVideoLastT=-1;santaVideoStuck=0;
+  santaVideoWatch=setInterval(function(){
+    if(typeof call==="undefined"||!call.on||document.hidden)return;
+    var v=document.getElementById("santaVideoCall");
+    if(!v)return;
+    if(v.paused||v.ended){playSantaVideo("santaVideoCall");return}
+    if(v.readyState>=2&&Math.abs(v.currentTime-santaVideoLastT)<0.05){
+      santaVideoStuck++;
+      if(santaVideoStuck>=3){ /* ~6s frozen: reload the loop clean */
+        santaVideoStuck=0;
+        try{v.load()}catch(e){}
+        playSantaVideo("santaVideoCall");
+      }
+    }else santaVideoStuck=0;
+    santaVideoLastT=v.currentTime;
+  },2000);
+}
+function stopSantaVideoWatch(){
+  if(santaVideoWatch){clearInterval(santaVideoWatch);santaVideoWatch=null}
 }
 /* Hero loop only runs while it is on screen and the tab is visible;
    everything pauses when the tab hides, so nothing fights Santa's
@@ -723,21 +763,20 @@ function toast(msg){
   clearTimeout(toastTimer); toastTimer=setTimeout(function(){t.classList.remove("on")},3400);
 }
 
-/* ---------- Checkout (Cash App, then Start my call) ---------- */
+/* ---------- Checkout (Stripe verified, then Start my call) ---------- */
 function setStartReady(ready){
   $("coContinue").disabled=!ready;
   $("coHint").textContent=ready?
-    "Paid in Cash App? Tap Start my call and Santa answers.":
-    "Tap Pay securely first, then come back here.";
+    "Payment verified. Tap Start my call and Santa answers.":
+    "Tap Pay securely first — your call unlocks after Stripe verifies payment.";
 }
 function openCheckout(item,cashAppOpened){
   pendingCheckout=item;
   $("coTitle").textContent=item.title;
   $("coPrice").textContent=money(item.price);
-  $("coNote").innerHTML="Tap below to pay <strong>"+money(item.price)+"</strong> to <strong>"+CASHTAG+
-    "</strong> in Cash App — the amount is pre-filled. Check the $cashtag before you send."+
+  $("coNote").innerHTML="Tap below to pay <strong>"+money(item.price)+"</strong> securely through Stripe."+
     (item.calls&&item.calls>1?" This bundle has <strong>"+item.calls+" calls</strong> — they run one after another in this visit, so keep this page open.":"");
-  setStartReady(false);
+  setStartReady(false); /* unlocks only on verified Stripe payment */
   var old=$("coCashApp"); if(old) old.remove();
   var ca=document.createElement("a");
   ca.id="coCashApp"; ca.className="btn btn-cashapp";
@@ -746,7 +785,7 @@ function openCheckout(item,cashAppOpened){
   ca.target="_blank"; ca.rel="noopener";
   ca.innerHTML='<span class="cashmark" aria-hidden="true">$</span> Pay securely · '+money(item.price);
   ca.onclick=function(){
-    toast("Opening Cash App — pay "+money(item.price)+" to "+CASHTAG+", then come back here and tap Start my call.");
+    toast("Opening secure Stripe checkout — after you pay, you'll come right back here and your call unlocks.");
   };
   var cont=$("coContinue");
   cont.parentNode.insertBefore(ca,cont);
@@ -761,8 +800,8 @@ $("coClose").onclick=function(){
   }
 };
 $("payBtn").onclick=function(){
-  /* The link itself opens Cash App; this sheet is waiting here with
-     Start my call when the parent comes back. */
+  /* The link itself opens Stripe; Start stays locked until the
+     verification worker confirms payment on return. */
   openCheckout({title:selectedPlan.label,price:selectedPlan.price,mins:selectedPlan.mins,premium:!!selectedPlan.premium},false);
 };
 /* Nothing auto-starts: a call only begins when a button is tapped. */
@@ -836,7 +875,7 @@ $("bookBtn").onclick=function(){
   a.download="santa-call.ics"; document.body.appendChild(a); a.click(); a.remove();
   var nice=when.toLocaleString(undefined,{weekday:"long",month:"long",day:"numeric",hour:"numeric",minute:"2-digit"});
   $("bookNote").textContent="Booked"+who+" — "+nice+" ("+selectedPlan.label+", "+money(selectedPlan.price)+
-    "). Calendar invite downloaded. When it’s time, open this page, tap your call length, pay with Cash App to $jar5ar, then tap Start my call.";
+    "). Calendar invite downloaded. When it’s time, open this page, tap your call length, pay securely through Stripe, then tap Start my call once payment is verified.";
   toast("Santa session booked for "+nice);
 };
 </script>
@@ -941,7 +980,7 @@ function setExpression(name,ms){
     .forEach(function(c){scene.classList.remove(c)});
   clearTimeout(exprTimer);
   if(name) scene.classList.add("expr-"+name);
-  if(name==="listening"||name==="thinking") santaVideoRate(0.4);
+  if(name==="listening"||name==="thinking") santaVideoRate(0.72);
   else if(name==="laugh") santaVideoRate(1.12);
   if(name&&ms) exprTimer=setTimeout(function(){scene.classList.remove("expr-"+name)},ms);
 }
@@ -979,7 +1018,7 @@ function setSpeaking(on,text,mode){
     if(!lip.raf&&scene.querySelector("svg.santa")) mouthLoop();
   }else{
     setMouth(.12);
-    santaVideoRate(call.on?0.4:0.65); /* listening: slow, gentle nodding */
+    santaVideoRate(call.on?0.72:0.65); /* listening: gentle nodding, visibly alive — 0.4 looked frozen */
     if(call.on) setSantaState("\uD83C\uDFA4 Listening");
   }
 }
@@ -1337,7 +1376,7 @@ function clipForText(text,opts){
   if(has(/Good guess|The answer is .*Shall I tell you a joke/))return{keys:["riddle-guess"]};
   if(has(/Exactly right/))return{keys:["math-right"]};
   if(has(/Counting on fingers is allowed/))return{keys:["math-wrong"]};
-  if(has(/Tell me more about \w+/))return{keys:["tellmore"]};
+  if(has(/Tell me more about \w+|Tell me a little more/))return{keys:["tellmore"]};
   if(has(/Ooh, \w+! The elves will want/))return{keys:["ooh-topic"]};
   if(has(/I have your wish for/))return{keys:["fallback-wishbook"]};
   if(has(/favorite thing about \w+\?/))return{keys:["fallback-favthing"]};
@@ -1415,6 +1454,54 @@ document.addEventListener("pointerdown",function warm(){
   document.removeEventListener("pointerdown",warm);
   prefetchClips(["greeting","hoho"]);
 });
+/* Unlock Santa's voice inside the tap itself. His first line starts
+   ~2 seconds after the tap (ringing first), and phone webviews can
+   refuse an unmuted play() that is not tied to a user gesture —
+   Santa then sits silent while the screen says "Listening". Playing
+   one muted, silent beat on the SAME audio element during the tap
+   unlocks it, so every later line may play on its own. */
+var santaVoiceUnlocked=false,santaVoicePriming=false;
+function unlockSantaVoice(){
+  if(santaVoiceUnlocked||santaVoicePriming)return;
+  if(nowPlayingFile||scene.classList.contains("speaking"))return;
+  santaVoicePriming=true;
+  audio.muted=true;audio.volume=0;
+  audio.src=clipPath("hoho");
+  var done=function(ok){
+    santaVoicePriming=false;
+    if(ok)santaVoiceUnlocked=true;
+    /* Only tidy up if the element is still ours — a real line may
+       have taken it over meanwhile, and pausing that would mute
+       Santa mid-sentence. */
+    if(!nowPlayingFile&&!scene.classList.contains("speaking")&&
+       String(audio.currentSrc||audio.src||"").indexOf("hoho")>-1){
+      try{audio.pause()}catch(e){}
+      audio.removeAttribute("src");
+      try{audio.load()}catch(e){}
+      audio.muted=false;audio.volume=1;
+    }
+  };
+  var pr;
+  try{pr=audio.play()}catch(e){done(false);return}
+  if(pr&&pr.then)pr.then(function(){done(true)},function(){done(false)});
+  else done(true);
+  setTimeout(function(){if(santaVoicePriming)done(false)},3000);
+}
+/* Any later tap is another chance to unlock if the first try lost. */
+document.addEventListener("pointerdown",function(){unlockSantaVoice()});
+
+/* If the phone ever refuses Santa's voice, the refused line waits
+   here and one tap on Santa (or his caption) replays it inside that
+   tap, where playback is always allowed. */
+var santaReplay=null;
+function replaySantaVoice(){
+  if(!santaReplay||!call.on)return false;
+  var r=santaReplay;santaReplay=null;
+  clearMicAlert();
+  speakClips(r.keys,r.text);
+  return true;
+}
+$("caption").addEventListener("click",function(){replaySantaVoice()});
 
 /* Play recorded clips back to back (main line + follow-up question).
    A missing clip is skipped; caption text only if no recorded clip
@@ -1426,7 +1513,7 @@ function speakClips(keys,text,done){
   stopSanta();                 /* one voice at a time, always */
   earSantaSpeaking(text);      /* mic pauses while he talks — no chop */
   var seq=speechSeq;
-  var idx=0,finished=false,playedAny=false;
+  var idx=0,finished=false,playedAny=false,playBlocked=false;
   var safety=setTimeout(finish,180000);
   function finish(){
     if(finished||seq!==speechSeq)return;
@@ -1441,6 +1528,13 @@ function speakClips(keys,text,done){
     if(finished||seq!==speechSeq)return;
     finished=true;clearTimeout(safety);nowPlayingFile="";
     speakDynamic(text,done);
+    if(playBlocked&&call.on){
+      /* The phone refused to play his voice without a tap. Say so
+         plainly and let one tap on Santa replay this exact line —
+         never leave him silently mouthing captions. */
+      micAlertCaption("\uD83D\uDD0A Tap Santa to hear his voice");
+      santaReplay={keys:keys.slice(),text:text};
+    }
   }
   function next(){
     if(finished||seq!==speechSeq)return;
@@ -1501,7 +1595,7 @@ function speakClips(keys,text,done){
     };
     audio.onwaiting=armStallWatch;  /* wait cleanly, don't chop/skip */
     audio.onstalled=armStallWatch;
-    audio.onplaying=function(){playedAny=true;armStallWatch()};
+    audio.onplaying=function(){playedAny=true;santaVoiceUnlocked=true;santaReplay=null;armStallWatch()};
     audio.ontimeupdate=armStallWatch;
     audio.src=src;
     /* Start only once enough is buffered to run through: blob clips
@@ -1516,6 +1610,11 @@ function speakClips(keys,text,done){
       if(pr&&pr.catch)pr.catch(function(err){
         if(seq!==speechSeq||finished)return;
         if(err&&err.name==="AbortError")return; /* we stopped it ourselves */
+        if(err&&err.name==="NotAllowedError"){
+          /* Autoplay refused: streaming the same clip would be
+             refused too. Fail to the tap-to-hear prompt instead. */
+          playBlocked=true;clipFailed();return;
+        }
         if(!isStream){playClip(file,clipPath(file),true);return}
         clipFailed();
       });
@@ -1625,6 +1724,7 @@ setInterval(function(){
 /* ---------- Start / end call ---------- */
 var ringTimeout=null;
 function startCall(limitSeconds,label){
+  unlockSantaVoice(); /* inside the tap: later lines may play freely */
   var p=profile();
   memory=freshMemory();
   memory.name=p.name; memory.age=p.age;
@@ -1651,6 +1751,7 @@ function connectCall(){
   call.on=true;
   pauseSantaVideo("santaVideoHero");
   playSantaVideo("santaVideoCall");
+  startSantaVideoWatch();
   $("call").classList.add("on");
   $("talkRow").classList.remove("open");
   $("typeBtn").setAttribute("aria-expanded","false");
@@ -1660,6 +1761,10 @@ function connectCall(){
   clearInterval(call.timer);
   call.timer=setInterval(tick,1000);
   santaWave(); setExpression("happy",2600); snowBoost=180;
+  /* The greeting ends by asking the wish, so Santa must be EXPECTING
+     a wish answer: a bare "a bicycle" is the answer to that question,
+     not small talk to restart from. */
+  memory.pending="wish";
   var name=memory.name;
   if(name){
     var extra=memory.interests.length?(" I hear you love "+memory.interests[0].toLowerCase()+"!"):"";
@@ -1701,11 +1806,11 @@ function renderPaywall(){
   PLANS.forEach(function(p){
     var b=document.createElement("a");b.className="btn "+(p===PLANS[1]?"btn-cashapp":"btn-ghost");
     b.style.width="100%";b.style.marginTop="10px";
-    b.href=CASHAPP_BASE+"/"+p.price.toFixed(2);b.target="_blank";b.rel="noopener";
+    b.href=stripeLink(p.price);b.target="_blank";b.rel="noopener";
     b.innerHTML='<span class="cashmark" aria-hidden="true">$</span> '+p.label+" · "+money(p.price)+(p.tag?" ★ "+p.tag:"");
     b.onclick=function(){
       $("paywall").classList.remove("on");
-      openCheckout({title:p.label,price:p.price,mins:p.mins,premium:!!p.premium,fromCall:true},true);
+      openCheckout({title:p.label,price:p.price,mins:p.mins,premium:!!p.premium,fromCall:true},false);
     };
     box.appendChild(b);
   });
@@ -1728,7 +1833,7 @@ $("ownerPaywallBtn").onclick=function(){requestOwner("paywall")};
 
 function endCall(timeExpired){
   if(!call.on)return;
-  call.on=false;snowOn=false;stopRecognition();
+  call.on=false;snowOn=false;stopRecognition();stopSantaVideoWatch();
   clearInterval(call.timer);
   var finish=function(){
     pauseSantaVideo("santaVideoCall");
@@ -1768,9 +1873,9 @@ $("bundleBtn").onclick=function(){
   $("ended").classList.remove("on");
   startCall(bundleMins*60,bundleTitle);
 };
-/* Paid-call activation: tap Start my call after paying in Cash App
-   and the call starts (or the running preview keeps going) right
-   away. No codes anywhere in the flow. */
+/* Paid-call activation: Start my call is enabled only after Stripe
+   payment is verified by the worker; then the call starts (or the
+   running preview keeps going). No codes anywhere in the flow. */
 function activatePaidCall(item){
   $("checkout").classList.remove("on");
   if(item.calls&&item.calls>1){
@@ -1859,7 +1964,8 @@ var INTEREST_KEYS=[
   ["Reading",["reading","books","story book"]],
   ["Baking",["baking","cupcakes","cookies i made"]],
   ["Swimming",["swimming","swim","pool"]],
-  ["Basketball",["basketball","hoops"]]
+  ["Basketball",["basketball","hoops"]],
+  ["Bikes",["bicycle","bike","scooter","skateboard"]]
 ];
 var COLORS=["red","green","blue","purple","pink","orange","yellow","gold","silver","black","white","brown","rainbow"];
 var AGE_WORDS={three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12};
@@ -1951,7 +2057,7 @@ function extractFacts(t,original){
     if(memory.age)learned.contradiction={field:"age",old:String(memory.age),now:ageMatch[1]};
     memory.age=ageMatch[1];$("fAge").value=memory.age;learned.age=true;changed=true;
   }
-  var wishMatch=original.match(/(?:i want|i wish for|i would like|i'd like|can i have|please bring me|bring me|i hope i get|i am hoping for|i'm hoping for) (?:a |an |the )?(.{2,60})/i);
+  var wishMatch=original.match(/(?:my wish is|all i want is|i really want|i want|i wish for|i would like|i'd like|i would love|i'd love|can i have|can you bring me|please bring me|bring me|i hope i get|i hope for|i am hoping for|i'm hoping for) (?:a |an |the )?(.{2,60})/i);
   if(wishMatch){
     var w=wishMatch[1].replace(/[.!?]+$/,"").replace(/\s+for christmas$/i,"")
       .replace(/\s+please$/i,"").trim();
@@ -2058,6 +2164,7 @@ function normalizeHeard(text){
 function childSays(raw,display,fromVoice){
   if(!call.on)return;
   var text=(raw||"").trim(); if(!text)return;
+  clearMicAlert(); /* contact made — any can't-hear hint comes down */
   if(fromVoice)heardCaption(text);
   else caption(memory.name||"You",display||text);
   earTurnTaken(); /* drop any half-heard buffer; ear stays live for barge-in */
@@ -2146,6 +2253,10 @@ function tellStory(topic){
 }
 function pendingAnswer(isYes,isNo,dk){
   var p=memory.pending; memory.pending=null;
+  if(dk&&p==="wish")
+    return say("That's alright"+nm()+
+      " — wishes can take a little thinking. Shall Santa tell you a joke while you think?",
+      {expr:"happy",pending:"joke-offer"});
   if(dk)return say(pick("dk",[
     "Ho ho ho, that's alright"+nm()+"! How about a joke instead?",
     "No trouble at all! Shall Santa tell you a joke?"]),
@@ -2302,6 +2413,7 @@ function mathAnswer(t,original){
     {expr:"happy",pending:"math-offer"});
 }
 function smartAnswer(t,original,m){
+  var isQ=isDirectQuestion(original,t);
   /* word meanings */
   var wm=original.toLowerCase().match(/what does ([a-z]+) mean/)||
          original.toLowerCase().match(/meaning of ([a-z]+)/);
@@ -2348,7 +2460,7 @@ function smartAnswer(t,original,m){
       "\""+nm()+". Reading is magic you carry in your head forever. What letter next?",
       {expr:"happy",pending:null});
   }
-  if(m("alphabet","abc song","letters"))
+  if(m("alphabet","abc song")||(isQ&&m("letters")))
     return say("A-B-C-D-E-F-G, H-I-J-K-L-M-N-O-P, Q-R-S, T-U-V, W-X, Y and Z! "+
       "Twenty-six letters, and with them you can write every story in the world"+nm()+
       ". What is the first letter of your name?",{expr:"happy",pending:null});
@@ -2392,7 +2504,7 @@ function smartAnswer(t,original,m){
       (older()?"A single snowflake can take an hour to drift down, growing as it falls. ":"")+
       "Do you like catching snowflakes on your tongue?",
       {expr:"thinking",pending:null});
-  if(m("why is it cold","why winter","seasons","why does the earth"))
+  if(m("why is it cold","why winter","why does the earth")||(isQ&&m("seasons","season")))
     return say("The Earth leans a little as it travels around the Sun"+nm()+", like a top tilting. "+
       "When your part of the world leans away from the Sun, the light spreads out and winter comes with its cozy cold. When it leans toward the Sun, summer arrives. "+
       "Here at the North Pole it is snowy most of the year — perfect for sleigh practice! What is your favorite season?",
@@ -2401,7 +2513,7 @@ function smartAnswer(t,original,m){
     return say("Stars are enormous balls of glowing gas, very far away"+nm()+". Their light wobbles as it passes through the air above us, and that wobbling makes them twinkle — shimmering, like tiny lanterns. "+
       "There are more stars than snowflakes in a whole winter. Do you make wishes on stars?",
       {expr:"thinking",pending:null});
-  if(m("moon","why does the moon"))
+  if(m("why does the moon","what is the moon","moon shine","moon follow","phases of the moon")||(isQ&&m("moon")))
     return say("The Moon is Earth's rocky neighbor"+nm()+", and it shines because sunlight bounces off it, like a mirror in the sky. "+
       "As it travels around us, we see different lit-up shapes — a crescent smile, then a round full moon. Rudolph loves flying past it. Have you seen the moon tonight?",
       {expr:"thinking",pending:null});
@@ -2432,7 +2544,7 @@ function smartAnswer(t,original,m){
       "! Colors are like friends — together they make something new. What is your favorite color?",
       {expr:"happy",pending:null});
   }
-  if(m("how many sides","triangle","square shape","circle shape"))
+  if(m("how many sides")||(isQ&&m("triangle","square shape","circle shape")))
     return say("A triangle has three sides, a square has four, and a circle has none at all — it just rolls round and round like a snowball"+nm()+
       "! Shapes hide everywhere. Can you spot a circle near you?",
       {expr:"happy",pending:null});
@@ -2453,22 +2565,23 @@ function smartAnswer(t,original,m){
       "Ho ho ho, listen to you"+nm()+"! The elves just rang the celebration bells. You should feel very proud.",
       "Extraordinary"+nm()+"! I am writing that in the big book with extra sparkles."])+
       " Tell me more — how did you do it?",{expr:"happy",pending:null});
-  /* descriptive talk about the child's world */
-  if(m("my dog","my cat","my puppy","my kitten","my pet"))
+  /* descriptive talk about the child's world — statements only;
+     a direct question about a pet/food/toy must not be hijacked */
+  if(!isQ&&m("my dog","my cat","my puppy","my kitten","my pet"))
     return say(pick("pet-talk",[
       "Pets are family with fur"+nm()+". Gentle hands, fresh water and lots of love keep them merry. On Christmas Eve I leave a little treat for good pets too.",
       "Oh, I adore animals"+nm()+"! Reindeer, puppies, kittens — every creature deserves kindness. What is the funniest thing your pet does?"])+
       "",{expr:"happy",pending:null});
-  if(m("breakfast","lunch","dinner","pizza","pancakes","hot chocolate","cocoa","gingerbread","candy cane"))
+  if(!isQ&&m("breakfast","lunch","dinner","pizza","pancakes","hot chocolate","cocoa","gingerbread","candy cane"))
     return say(pick("food-talk",[
       "Mmm, that sounds delicious"+nm()+"! Warm food and people you love around the table — that is Christmas in a bowl. Mrs. Claus makes gingerbread that could make a snowman smile.",
       "Ho ho ho, now Santa is hungry"+nm()+"! A cozy meal, a twinkling tree, and family nearby… splendid. What is your very favorite treat?"])+
       "",{expr:"happy",pending:null});
-  if(m("math class","science","reading class","art class","music class","favorite subject"))
+  if(!isQ&&m("math class","science","reading class","art class","music class","favorite subject"))
     return say("What a splendid subject"+nm()+"! Curious minds are my favorite kind — every question you ask makes your brain sparkle brighter. "+
       "Teachers notice effort, and so does Santa. What have you learned lately that surprised you?",
       {expr:"happy",pending:null});
-  if(m("toy","toys","teddy","doll","train set","blocks","puzzle"))
+  if(!isQ&&m("toy","toys","teddy","doll","train set","blocks","puzzle"))
     return say(pick("toy-talk",[
       "Toys in my workshop are built to be loved for years"+nm()+" — sturdy wood, soft stuffing, and a sprinkle of imagination in every box. The best toys are the ones that start stories.",
       "Ho ho ho! The toy shelves stretch farther than you can see"+nm()+", all twinkling in the lamplight. If you could design any toy at all, what would it do?"])+
@@ -2492,6 +2605,304 @@ function memoryCallback(){
     "You know what made me smile"+nm()+"? Remembering "+bits[bits.length-1]+". What is on your mind now?"]);
 }
 
+/* ----- answer first -----
+   Santa answers what was actually asked before anything else. A
+   direct question is never covered up with a different question, a
+   bare answer to Santa's last question ("a bicycle", "red", "Jared",
+   "six") is heard as that answer and remembered, and a statement is
+   reflected back — never pivoted away from. */
+function isDirectQuestion(original,t){
+  var s=original.trim().toLowerCase();
+  if(/^(how are you|what's up|whats up)\b/.test(s))return false;
+  if(/^(what|who|where|when|why|how|can|could|do|does|did|is|are|will|would|which)\b/.test(s))return true;
+  /* "yes but how many reindeer…", "my name is Jared, how old are you" */
+  if(/\b(how many|how old|how does|how do|what is|what are|where is|where do|when is|why do|why does|who is|can you|do you)\b/.test(s))return true;
+  /* "a bicycle?" is an answer with a question mark, not a question */
+  if(s.indexOf("?")>-1&&/^(you|i|santa|it|that|this)\b/.test(s))return true;
+  return false;
+}
+function isCommand(t,m){
+  return m("joke","story","sing","song","dance","nice list","naughty list",
+    "say that again","what did you say","repeat","hello","hi santa","hey santa",
+    "bye","goodbye","thank you","thanks","merry christmas","happy new year",
+    "ho ho","laugh","riddle","wave");
+}
+function cleanWish(raw){
+  var w=String(raw||"").trim().toLowerCase()
+    .replace(/[.!?]+$/,"")
+    .replace(/^(um+|uh+|well|please|santa)[, ]+/,"")
+    .replace(/^(i want|i wish for|my wish is|all i want is)\s+/,"")
+    .replace(/\s+(please|for christmas|santa)$/,"")
+    .replace(/\s+for christmas please$/,"")
+    .replace(/^(a|an|the)\s+/,"").trim();
+  return w;
+}
+function saveWish(w){
+  w=cleanWish(w);
+  if(!w||w.length<2)return null;
+  var dup=memory.wishes.some(function(x){return x.toLowerCase()===w});
+  if(!dup){memory.wishes.push(w);memory.wish=memory.wishes[0];
+    try{$("fWish").value=memory.wish}catch(e){}}
+  renderNotes();
+  return w;
+}
+function wishFollowUp(w){
+  var s=" "+w.toLowerCase()+" ";
+  if(/bicycle|bike|scooter|skateboard|roller/.test(s))
+    return "What color "+w.replace(/^(a|an|the)\s+/,"")+
+      " are you dreaming of, and where will you ride it first?";
+  if(/doll|teddy|stuffed|plush|action figure|robot/.test(s))
+    return "What will you name it, and what adventures will you have together?";
+  if(/book|story/.test(s))
+    return "What kind of stories do you love most in a book like that?";
+  if(/game|console|nintendo|xbox|playstation|tablet|computer|phone/.test(s))
+    return "Which game would you play on it first?";
+  if(/shoes|boots|dress|shirt|jacket|hat|gloves|pajamas|pyjamas/.test(s))
+    return "What color should the elves make it, and what size fits you best?";
+  if(/puppy|kitten|dog|cat|hamster|bunny|fish|horse/.test(s))
+    return "What would you name it, and how would you take care of it every day?";
+  if(/lego|blocks|puzzle|train|car|truck|plane|rocket/.test(s))
+    return "What color should it be, and what will you build or do with it first?";
+  return "Tell Santa one special thing about it — a color, a size, anything — so the elves get it just right.";
+}
+/* Hear the wish, say it back, save it, follow up on THAT wish.
+   Never restart, never re-ask what they want. */
+function ackWish(w){
+  w=saveWish(w)||w;
+  memory._wishDetailFor=w;
+  var shown=/^(a|an|the)\s/i.test(w)?w:("a "+w);
+  return sayRecThen("wish1",
+    "Ho ho ho! "+cap(shown)+" — what a wonderful wish"+nm()+
+      "! It's written in my big book in gold ink.",
+    wishFollowUp(w),{expr:"happy",pending:"wish-detail"});
+}
+function ackWishDetail(answer){
+  var w=memory._wishDetailFor||memory.wishes[memory.wishes.length-1]||"your wish";
+  var detail=cleanWish(answer);
+  var color=null;
+  for(var i=0;i<COLORS.length;i++)
+    if((" "+detail+" ").indexOf(" "+COLORS[i]+" ")>-1){color=COLORS[i];break}
+  memory.facts.wishDetail=detail;renderNotes();
+  var bare=w.replace(/^(a|an|the)\s+/,"");
+  var line=color?
+    cap(color)+"! A "+color+" "+bare+" — written right beside your wish, so the elves get it just right"+nm()+".":
+    cap(detail)+" — written right beside your wish for "+bare+", so the elves get it just right"+nm()+".";
+  return sayRecThen("wishrecall",line,
+    "Is there anything else you'd like to add?",
+    {expr:"happy",pending:"wish-more"});
+}
+function wishOrNice(){
+  return memory.wishes.length?
+    [" Shall we check your gold star on the Nice List?","nice-offer"]:
+    [" And what are you wishing for this Christmas?","wish"];
+}
+/* Direct questions get direct answers — first, in plain words,
+   with no covering question tacked on. Recorded clips are used
+   where Santa already has the line; new answers are caption text. */
+function directAnswer(t,original,m){
+  var q=original.trim().toLowerCase();
+  if(m("how many reindeer","reindeer names","names of the reindeer","names of your reindeer","what are your reindeer called","which reindeer"))
+    return sayRec("howmany-reindeer",
+      "Nine reindeer pull my sleigh"+nm()+" — Dasher, Dancer, Prancer, Vixen, Comet, Cupid, Donner, Blitzen, and Rudolph with his glowing nose!",
+      {expr:"happy",pending:null});
+  if(m("how many elves","how many toys","how many presents","how many children","how many kids"))
+    return sayRec("howmany-elves",
+      "More than snowflakes in a snowstorm"+nm()+"! The elves stopped counting at a million and just kept wrapping. Ho ho ho!",
+      {expr:"happy",pending:null});
+  if(m("mrs claus name","mrs claus's name","claus's name","claus name","your wife name","wife's name","wifes name","are you married","do you have a wife"))
+    return sayRec("mrsclaus",
+      "Yes, I'm married to Mrs. Claus"+nm()+" — I call her Mrs. Claus, and she calls me when the gingerbread is ready. She keeps the whole North Pole cozy.",
+      {expr:"happy",pending:null});
+  if(m("what do you want for christmas","what do you want","your wish","what are you wishing"))
+    return say("Me? A warm mug of cocoa, a plate of cookies, and kind children like you"+nm()+
+      " — that's Santa's whole wish list, every year.",
+      {expr:"happy",pending:null});
+  if(m("what is my name","what's my name","do you know my name"))
+    return say(memory.name?
+      "Of course I know your name — you're "+memory.name+"! It's written in gold ink in my big book.":
+      "Santa doesn't have your name in the book yet"+nm()+". What is your name?",
+      {expr:"happy",pending:memory.name?null:"name"});
+  if(m("what did i wish","what is my wish","what did i ask for","what was my wish","remember my wish","what do i want"))
+    return say(memory.wishes.length?
+      "You wished for "+memory.wishes.join(" and ")+""+nm()+
+        (memory.facts.wishDetail?(", and you told me: "+memory.facts.wishDetail):"")+
+        ". It's right here in my big book — Santa remembers.":
+      "You haven't told Santa your wish yet"+nm()+". Tell me, and I'll write it in my big book right away.",
+      {expr:"happy",pending:memory.wishes.length?null:"wish"});
+  if(m("how old am i","what is my age","what's my age"))
+    return say(memory.age?
+      "You're "+memory.age+" years old"+nm()+", just like it says in my big book.":
+      "Santa doesn't have your age in the book yet"+nm()+". How old are you?",
+      {expr:"happy",pending:memory.age?null:"age"});
+  if(m("what is my favorite color","what's my favorite color","my favourite colour"))
+    return say(memory.facts.color?
+      "Your favorite color is "+memory.facts.color+""+nm()+", written in my big book.":
+      "You haven't told Santa your favorite color yet"+nm()+". What is it?",
+      {expr:"happy",pending:memory.facts.color?null:"fav-color"});
+  if(m("why do you wear red","why is your suit red","why red","your suit","your clothes","what do you wear"))
+    return say("Red is my favorite color"+nm()+
+      ", and it shows up splendidly against the snow — the reindeer can spot me anywhere. Mrs. Claus sews the white fur trim on herself.",
+      {expr:"happy",pending:null});
+  if(m("why is your beard","your beard","how long is your beard","beard so long"))
+    return say("My beard keeps my face warm on frosty sleigh rides"+nm()+
+      ", and it has been growing for a very, very long time. Mrs. Claus says it tickles when I laugh. Ho ho ho!",
+      {expr:"laugh",laugh:true,pending:null});
+  if(m("your belly","why are you fat","big belly"))
+    return say("Ho ho ho! That's a belly full of gingerbread and cocoa"+nm()+
+      " — it shakes when I laugh, just like a bowl full of jelly.",
+      {expr:"laugh",laugh:true,pending:null});
+  if(m("in your sack","in your bag","your sack","big bag","what do you carry"))
+    return say("My sack is full of presents for kind children"+nm()+
+      " — every one wrapped, tagged, and checked twice. Yours is in there too, if you've been good.",
+      {expr:"happy",pending:null});
+  if(m("do you have children","do you have kids","your children","your kids","are you a dad","are you a father"))
+    return say("Mrs. Claus and I don't have children of our own"+nm()+
+      " — but every kind child in the world feels like family to Santa, including you.",
+      {expr:"happy",pending:null});
+  if(m("do you have a pet","do you have a dog","do you have a cat","your pet"))
+    return say("No dog or cat at the North Pole"+nm()+
+      " — the nine reindeer keep me plenty busy, and they would eat all the carrots anyway. Ho ho ho!",
+      {expr:"happy",pending:null});
+  if(m("penguin"))
+    return say("Penguins live at the South Pole, the very bottom of the world"+nm()+
+      " — I'm at the North Pole, the top. We wave at each other across the whole Earth!",
+      {expr:"happy",pending:null});
+  if(m("polar bear"))
+    return say("Yes, polar bears live up here in the snowy north"+nm()+
+      ". They're splendid swimmers with thick white fur. I wave to them from the sleigh — from a safe distance!",
+      {expr:"happy",pending:null});
+  if(m("how fast","how long does it take you","how long is your trip","sleigh speed"))
+    return say("Faster than the wind and quicker than a snowflake's blink"+nm()+
+      " — Christmas magic stretches the night so I can visit every home before morning.",
+      {expr:"thinking",pending:null});
+  if(m("what time will you come","what time do you come","when will you come to my house","what time at my house"))
+    return say("After you're fast asleep on Christmas Eve"+nm()+
+      " — I tiptoe in sometime in the quiet middle of the night, so no peeking!",
+      {expr:"happy",pending:null});
+  if(m("what should i leave","leave out for you","leave for santa","what do you like to eat","favorite food","favourite food","favorite snack","what cookies","cookies do you like","do you like cookies"))
+    return sayRecThen("cookies",
+      "Oh, I do love a warm chocolate chip cookie and a tall glass of milk. And don't forget a crunchy carrot for Rudolph!",
+      "Will you leave a little snack out for us on Christmas Eve?",
+      {expr:"happy",pending:"good-deed"});
+  if(m("what do reindeer eat","reindeer eat","feed the reindeer","rudolph eat"))
+    return say("Carrots are their favorite treat"+nm()+
+      ", plus oats and sweet hay at the North Pole. A crunchy carrot on Christmas Eve makes Rudolph's nose glow even brighter.",
+      {expr:"happy",pending:null});
+  if(m("why does rudolph","rudolph nose","red nose","nose glow","nose red"))
+    return say("Rudolph was born with that glowing red nose"+nm()+
+      " — it's his special gift. On foggy Christmas Eves it lights our way like a lantern, and it saved Christmas more than once.",
+      {expr:"happy",pending:null});
+  if(m("what do elves do","elves do","elf names","head elf","who helps you","who makes the toys","who makes toys"))
+    return sayRec("elves1",
+      "The elves make and wrap the toys, check the lists, and feed the reindeer"+nm()+
+        ". Pip is my tiniest wrapper — he wraps with his toes. Ho ho ho!",
+      {expr:"happy",pending:null});
+  if(m("can i come to the north pole","ride in your sleigh","ride your sleigh","come with you","visit the north pole","visit your workshop"))
+    return say("Not tonight, my dear"+nm()+
+      " — the sleigh is piled too high with presents, and the North Pole is colder than a snowman's toes. But you can visit me in your dreams, and I'll wave from the rooftops.",
+      {expr:"happy",pending:null});
+  if(m("do you get tired","do you sleep","when do you sleep","are you tired"))
+    return say("After Christmas Eve I sleep like a bear in winter"+nm()+
+      " — then Mrs. Claus wakes me with cocoa and we start planning all over again.",
+      {expr:"happy",pending:null});
+  if(m("what is christmas","why do we celebrate christmas","why christmas"))
+    return say("Christmas is the season of kindness and giving"+nm()+
+      " — families together, lights in the dark winter, and remembering to be generous. That's why Santa flies.",
+      {expr:"happy",pending:null});
+  if(m("why a christmas tree","why do we have a tree","christmas tree come from"))
+    return say("Long ago people brought evergreen trees inside in winter"+nm()+
+      " because they stay green when everything else sleeps — a sign of hope and life. Then we added lights, like stars in the branches.",
+      {expr:"happy",pending:null});
+  if(m("do you like me","do you love me","am i your friend"))
+    return sayRec("loveyou",
+      "Ho ho ho! Santa loves you"+nm()+
+        ", more than cookies, more than snowflakes. You're my friend, truly.",
+      {expr:"laugh",laugh:true,pending:null});
+  if(m("will you remember me","remember me next year"))
+    return sayRec("remember",
+      "Of course I'll remember you"+nm()+
+        "! Your name is in my big book, and Santa never forgets a kind child.",
+      {expr:"happy",pending:null});
+  if(m("capital of france"))return say("Paris is the capital of France"+nm()+". The elves once wrapped a present shaped like the Eiffel Tower!",{expr:"happy",pending:null});
+  if(m("biggest planet","largest planet"))return say("Jupiter is the biggest planet"+nm()+" — so big that more than a thousand Earths could fit inside it.",{expr:"thinking",pending:null});
+  if(m("closest planet to the sun","nearest planet"))return say("Mercury is closest to the Sun"+nm()+", and it whizzes around faster than any other planet.",{expr:"thinking",pending:null});
+  if(m("how many legs does a spider","spider legs"))return say("A spider has eight legs"+nm()+" — count them: one, two, three, four, five, six, seven, eight!",{expr:"happy",pending:null});
+  if(m("what sound does a cow","cow say","cow sound"))return say("A cow says moo"+nm()+"! Even the reindeer can do that one. Ho ho ho!",{expr:"laugh",laugh:true,pending:null});
+  if(m("favorite movie","favourite movie","favorite book","favourite book"))
+    return say("Any story with a kind heart and a happy ending"+nm()+
+      " — Mrs. Claus reads to the elves by the fire, and I always fall asleep smiling.",
+      {expr:"happy",pending:null});
+  if(m("favorite drink","favourite drink","what do you drink"))
+    return say("Hot cocoa with a mountain of whipped cream"+nm()+
+      " — Mrs. Claus makes the best in the world, with a candy cane to stir.",
+      {expr:"happy",pending:null});
+  if(m("where were you born","where are you from","where did you come from"))
+    return say("Santa comes from the snowy North"+nm()+
+      ", where the northern lights dance. I've lived at the North Pole so long, the polar bears call me neighbor.",
+      {expr:"happy",pending:null});
+  if(m("how does your sleigh fly","how does the sleigh fly","sleigh fly","can you fly","do you fly","how do you fly"))
+    return sayRec("sleigh1",
+      "My sleigh flies with nine reindeer, a sprinkle of Christmas magic dust on their hooves, and Rudolph's glowing nose lighting the way"+nm()+".",
+      {expr:"happy",pending:null});
+  if(m("how old are you","your age","when is your birthday","your birthday"))
+    return sayRec("santaage",
+      "Ho ho ho! I'm as old as Christmas itself, and young at heart. Christmas Day is my very favorite day of the year. How old are you"+nm()+"?",
+      {expr:"happy",pending:"age"});
+  if(m("your favorite color","your favourite colour","your favorite colour","favorite color santa"))
+    return sayRec("favcolor",
+      "Red, of course"+nm()+" — with a splash of gold! What is your favorite color?",
+      {expr:"happy",pending:"fav-color"});
+  if(m("favorite song","favourite song"))
+    return sayRec("favsong","Jingle Bells, every time"+nm()+"! Shall I sing it for you?",
+      {expr:"happy",pending:"joke-offer"});
+  if(m("favorite reindeer","favourite reindeer"))
+    return sayRec("favreindeer",
+      "Ho ho ho, I love all nine the same"+nm()+
+        " — but Rudolph's glowing nose has saved Christmas more than once!",
+      {expr:"happy",pending:null});
+  if(m("are you real","is santa real","you are not real","you're not real","not real"))
+    return sayRec("real",
+      "Ho ho ho! I'm as real as the love in your heart and the twinkle in your eyes"+nm()+
+        ". Christmas magic lives wherever people are kind.",
+      {expr:"happy",pending:null});
+  if(m("how do you know my name","how do you know me","watching me","see me when","know if i"))
+    return sayRec("knowname",
+      "My big book helps me remember every kind child"+nm()+
+        ", and the grown-ups who love you tell me wonderful things. I don't watch you all the time — I just check my book and smile.",
+      {expr:"happy",pending:null});
+  if(m("where are you","north pole","where do you live","your home","where is your house"))
+    return sayRec("where",
+      "I'm in my workshop at the North Pole! The elves are wrapping presents, Mrs. Claus is baking gingerbread, and it is snowing outside my window.",
+      {expr:"happy",pending:null});
+  if(m("how is mrs claus","how's mrs claus","mrs claus doing"))
+    return sayRec("mrsclaus",
+      "Mrs. Claus is baking gingerbread and knitting me a new scarf"+nm()+
+        ". She says hello, and she reminds me to eat my vegetables — just like you!",
+      {expr:"happy",pending:null});
+  if(m("christmas eve","when are you coming","when do you come","how many sleeps","how many days","when is christmas")){
+    var sleepsD=sleepsToChristmas();
+    return say("I'll be flying over your house on Christmas Eve, in just "+sleepsD+
+      " sleep"+(sleepsD===1?"":"s")+"! Make sure you're fast asleep, and I'll leave something special under the tree.",
+      {expr:"happy",pending:null});
+  }
+  if(m("what are you doing","what're you doing"))
+    return sayRec("whatdoing",
+      "Right now I'm talking to my favorite child"+nm()+
+        ", with cocoa in one hand and my big book in the other!",
+      {expr:"happy",pending:null});
+  if(m("will you bring","promise","make sure i get"))
+    return sayRec("promise",
+      "I promise the elves and I will do our very best"+nm()+
+        ". Some wishes are tricky, but every child on the Nice List finds something special under the tree.",
+      {expr:"happy",pending:null});
+  if(m("how are the reindeer","how is rudolph","reindeer doing"))
+    return sayRecThen("reindeer",
+      "The reindeer are doing splendidly! Rudolph is polishing his nose until it shines, and Dasher keeps racing the elves around the workshop.",
+      "Would you like to hear a reindeer secret?",
+      {expr:"happy",pending:"reindeer"});
+  return null;
+}
+
 /* ----- the big conversation ----- */
 function respond(t,original,learned){
   learned=learned||{};
@@ -2511,7 +2922,7 @@ function respond(t,original,learned){
   if(m("what is your name","what's your name","who are you","your name santa"))
     return sayRec("santaname",
       "Ho ho ho! I'm Santa Claus, of course! Saint Nicholas, Father Christmas, and your friend from the North Pole. And what is your name?",
-      {expr:"happy",wave:true,pending:null});
+      {expr:"happy",wave:true,pending:"name"});
   if(m("what did i say","what did i just say")){
     var prevChild="";
     for(var hi=memory.history.length-2;hi>=0;hi--)
@@ -2521,13 +2932,93 @@ function respond(t,original,learned){
       "Ho ho ho! You haven't told Santa much yet"+nm()+". Tell me, what are you wishing for this Christmas?",
       {expr:"happy",pending:memory.pending});
   }
-  if(m("what's up","whats up","good morning","good afternoon","good evening","yo santa"))
-    return say(pick("hello",[
+  if(m("what's up","whats up","good morning","good afternoon","good evening","yo santa")){
+    var askH=wishOrNice();
+    return say(memory.wishes.length?
+      "Ho ho ho! Hello"+nm()+"! It's so good to see you. I have your wish for "+
+        memory.wishes[0]+" right here in my big book."+askH[0]:
+      pick("hello",[
       "Ho ho ho! Hello"+nm()+"! It's so good to see you. Have you been good this year?",
       "Well hello there"+nm()+"! Santa was just thinking about you. What are you wishing for this Christmas?"]),
-      {expr:"happy",wave:true,pending:"wish"});
+      {expr:"happy",wave:true,pending:memory.wishes.length?askH[1]:"wish"});
+  }
 
-  /* riddle answer in progress */
+  var isQ=isDirectQuestion(original,t);
+  var command=isCommand(t,m);
+  var feelingWords=m("sad","crying","upset","lonely","scared","afraid","nervous","worried","sick","tired","sleepy","angry","i am mad","i'm mad");
+
+  /* Bare answers to Santa's last question are THAT answer — heard,
+     said back, remembered. "A bicycle" after "what are you wishing
+     for?" is the wish. Full stop. */
+  if(!isQ&&!command&&!dk&&!feelingWords){
+    var pend=memory.pending;
+    if((pend==="wish"||pend==="wish-more")&&!isYes&&!isNo&&words<=8&&
+       !learned.name&&!learned.age&&!learned.deed&&
+       !/^\s*(i|my name|thank|hello|hi|hey)\b/i.test(original))
+      return ackWish(original);
+    if(pend==="wish-detail"&&words<=8&&!isYes&&!isNo)
+      return ackWishDetail(original);
+    if(pend==="name"&&words<=3&&!isYes&&!isNo&&!learned.name){
+      var nmMatch=original.trim().match(/([a-zA-Z]+)[.!?]*$/);
+      if(nmMatch&&!/^(yes|no|okay|santa|claus)$/i.test(nmMatch[1])){
+        memory.name=cap(nmMatch[1].toLowerCase());
+        try{$("fName").value=memory.name}catch(e){}
+        renderNotes();
+        var askN=wishOrNice();
+        return say("Ho ho ho! "+memory.name+"! What a wonderful name. I've written it in my big book in gold ink."+askN[0],
+          {expr:"surprised",wave:true,pending:askN[1]});
+      }
+    }
+    if(pend==="age"&&words<=4&&!learned.age){
+      var ageGiven=parseNum((t.match(/\d+/)||[])[0]);
+      if(ageGiven===null)for(var aw2 in AGE_WORDS)
+        if(t.indexOf(" "+aw2+" ")>-1){ageGiven=AGE_WORDS[aw2];break}
+      if(ageGiven!==null&&ageGiven>0&&ageGiven<100){
+        memory.age=String(ageGiven);
+        try{$("fAge").value=memory.age}catch(e){}
+        renderNotes();
+        var askA=wishOrNice();
+        return say("Ho ho ho! "+memory.age+" years old! What a splendid age"+nm()+
+          ". I've written that in my big book too."+askA[0],
+          {expr:"happy",pending:askA[1]});
+      }
+    }
+    if(pend==="fav-color"&&words<=4&&!learned.color){
+      for(var ci2=0;ci2<COLORS.length;ci2++)
+        if(t.indexOf(" "+COLORS[ci2]+" ")>-1){
+          memory.facts.color=COLORS[ci2];renderNotes();
+          var askC=wishOrNice();
+          return say(cap(COLORS[ci2])+"! A splendid color"+nm()+
+            ". I'll tell the elves to use "+COLORS[ci2]+" ribbon on your presents."+askC[0],
+            {expr:"happy",pending:askC[1]});
+        }
+    }
+    if(pend==="feeling"&&m("good","great","fine","happy","wonderful","awesome","okay","ok")){
+      var askF=wishOrNice();
+      return say("Ho ho ho, splendid"+nm()+"! A merry heart makes Santa's bells ring."+askF[0],
+        {expr:"happy",pending:askF[1]});
+    }
+    if(pend==="good-deed"&&!isYes&&!isNo&&words>=2){
+      if(memory.goodDeeds.indexOf(original.trim())<0){
+        memory.goodDeeds.push(original.trim());renderNotes();}
+      return sayRecThen("deed1",
+        "Ho ho ho! \""+original.trim()+"\" — that is exactly the kind of kindness I write in gold ink"+nm()+"!",
+        "Shall we check your gold star together?",
+        {expr:"happy",pending:"nice-offer"});
+    }
+  }
+  /* First answer of the call, wish still unknown, bare noun phrase:
+     that is the wish answer even if the pending flag was lost. */
+  if(!isQ&&!command&&!memory.pending&&!memory.wishes.length&&
+     memory.turns<=2&&words<=6&&!isYes&&!isNo&&!dk&&!feelingWords&&
+     !learned.name&&!learned.age&&!/^\s*(i|my name)\b/i.test(original))
+    return ackWish(original);
+
+  /* riddle answer in progress — unless they asked something new */
+  if(memory.pending==="riddle"&&memory._riddle&&(isQ||command)&&
+     t.indexOf(memory._riddle[1])<0){
+    memory.pending=null;memory._riddle=null;
+  }
   if(memory.pending==="riddle"&&memory._riddle){
     var ans=memory._riddle; memory.pending=null; memory._riddle=null;
     if(t.indexOf(ans[1])>-1)
@@ -2551,9 +3042,50 @@ function respond(t,original,learned){
         {expr:"happy",pending:"joke-offer"});
     }
   }
-  /* short answers to Santa's last question */
-  if(memory.pending&&(isYes||isNo||dk)&&words<=6)
+  /* Santa's math question, abandoned if they asked something new */
+  if(memory.pending==="math"&&(isQ||command)&&!/\d/.test(t)){
+    memory.pending=null;memory._mathAns=null;
+  }
+  /* short answers to Santa's last question — never when the child
+     actually asked a new question or gave a command instead */
+  if(memory.pending&&(isYes||isNo||dk)&&words<=6&&!isQ&&!command)
     return pendingAnswer(isYes,isNo,dk);
+
+  /* DIRECT QUESTION: answer it first. No topic chatter, no learned-
+     fact detour, no covering question. A wish Santa was waiting on
+     stays open quietly for the next turn. */
+  if(isQ){
+    var pendBefore=memory.pending;
+    var answered=null;
+    if(m("nice list","naughty","am i good","have i been good","gold star","been good this year"))
+      answered=niceCheck();
+    else if((answered=directAnswer(t,original,m))!==null){}
+    else if((answered=smartAnswer(t,original,m))!==null){}
+    else if(learned.wish)answered=ackWish(learned.wish);
+    else if(m("joke","funny","make me laugh"))answered=tellJoke();
+    else if(m("story","tell me a tale","once upon"))answered=tellStory(t);
+    else if(m("sing","song","jingle"))answered=null; /* song block below */
+    else if(feelingWords)answered=null; /* comfort block below */
+    else{
+      var topicQ=original.trim().toLowerCase()
+        .replace(/^(what|who|where|when|why|how|can|could|do|does|did|is|are|will|would|which)\s+/,"")
+        .replace(/^(is|are|does|do|did|was|were)\s+/,"")
+        .replace(/\b(santa|please)\b/g,"").replace(/[?!.]+$/,"")
+        .replace(/\s+/g," ").trim().slice(0,60);
+      answered=say("Ho ho ho, that's a real question"+nm()+
+        (topicQ?(" about "+topicQ):"")+
+        ". Santa doesn't know that one for certain, and I won't pretend I do. "+
+        "Ask me about the reindeer, the elves, or Christmas magic and I'll answer straight.",
+        {expr:"thinking",pending:null});
+    }
+    if(answered!==null&&answered!==undefined){
+      if((pendBefore==="wish"||pendBefore==="wish-more"||pendBefore==="wish-detail")&&
+         !memory.pending)
+        memory.pending=pendBefore;
+      return answered;
+    }
+    /* sing / feelings questions fall through to their blocks below */
+  }
 
   /* feelings first — Santa comforts before anything else */
   if(m("i am sad","i'm sad","im sad","crying","upset","i feel bad","lonely","i miss"))
@@ -2601,30 +3133,26 @@ function respond(t,original,learned){
   }
 
   /* name, wish and age just learned */
-  if(learned.name)
+  if(learned.name){
+    var askLN=wishOrNice();
     return say(pick("learned-name",[
       "Ho ho ho! "+memory.name+"! What a wonderful name. I've written it in my big book in gold ink.",
       memory.name+"! Splendid! The elves just cheered — they love that name."])+
       (memory.wishes.length?" Now, I already have your wish for "+memory.wishes[0]+
-        " in the book. Shall we check the Nice List?"
+        " in the book."+askLN[0]
         :" Now tell me, "+memory.name+", what are you wishing for this Christmas?"),
-      {expr:"surprised",wave:true,pending:memory.wishes.length?"nice-offer":"wish"});
+      {expr:"surprised",wave:true,pending:askLN[1]});
+  }
   if(m("nice list","naughty","am i good","have i been good","gold star","been good this year"))
     return niceCheck();
   if(learned.wish)
-    return say(pick("learned-wish",[
-      "Ho ho ho! "+cap(learned.wish)+"! What a wonderful wish"+nm()+
-        ". I've written it in my big book in gold ink, and the elves are already on it!",
-      cap(learned.wish)+"! Splendid choice"+nm()+
-        ". Pip the elf just did a happy dance. It's in the big book now.",
-      "Oh, "+learned.wish+"! I can picture it under your tree already"+nm()+
-        ". The elves will do their very best."])+
-      (memory.wishes.length>1?" Your list now has "+memory.wishes.join(" and ")+".":"")+
-      " Is there anything else you'd like to add?",{expr:"happy",pending:"wish-more"});
-  if(learned.age&&words<=7)
+    return ackWish(learned.wish);
+  if(learned.age&&words<=7){
+    var askLA=wishOrNice();
     return say("Ho ho ho! "+memory.age+" years old! What a splendid age"+nm()+
-      ". I've written that in my big book too. And what are you wishing for this year?",
-      {expr:"happy",pending:"wish"});
+      ". I've written that in my big book too."+askLA[0],
+      {expr:"happy",pending:askLA[1]});
+  }
   if(learned.deed)
     return say(pick("deed",[
       "Ho ho ho! \""+learned.deed+"\" — that is exactly the kind of kindness I write in gold ink"+nm()+"!",
@@ -2746,14 +3274,16 @@ function respond(t,original,learned){
   }
   if(m("how old are you","your age","when is your birthday","your birthday"))
     return say("Ho ho ho! I'm as old as Christmas itself, and young at heart. Christmas Day is my very favorite day of the year. How old are you"+nm()+"?",
-      {expr:"happy",pending:null});
-  if(learned.color)
+      {expr:"happy",pending:"age"});
+  if(learned.color){
+    var askLC=wishOrNice();
     return say(cap(learned.color)+"! A splendid color"+nm()+
-      ". I'll tell the elves to use "+learned.color+" ribbon on your presents. What are you wishing for this year?",
-      {expr:"happy",pending:"wish"});
+      ". I'll tell the elves to use "+learned.color+" ribbon on your presents."+askLC[0],
+      {expr:"happy",pending:askLC[1]});
+  }
   if(m("your favorite color","your favourite colour","your favorite colour"))
     return say("Red, of course"+nm()+" — with a splash of gold! What is your favorite color?",
-      {expr:"happy",pending:null});
+      {expr:"happy",pending:"fav-color"});
   if(m("favorite song","favourite song"))
     return say("Jingle Bells, every time"+nm()+"! Shall I sing it for you?",
       {expr:"happy",pending:"joke-offer"});
@@ -2822,16 +3352,21 @@ function respond(t,original,learned){
     return say(pick("howru",[
       "Ho ho ho, I'm merry and bright"+nm()+"! The cocoa is warm and the elves are singing. How are you feeling today?",
       "Splendid, thank you"+nm()+"! My belly is full of gingerbread and my heart is full of Christmas. How about you?"]),
-      {expr:"happy",pending:null});
+      {expr:"happy",pending:"feeling"});
   if(m("what are you doing","what're you doing"))
     return say("Right now I'm talking to my favorite child"+nm()+
       ", with cocoa in one hand and my big book in the other! Shall we check your page?",
       {expr:"happy",pending:"nice-offer"});
-  if(m("hello","hi santa","hey santa"," hi "," hey "))
-    return say(pick("hello",[
+  if(m("hello","hi santa","hey santa"," hi "," hey ")){
+    var askH=wishOrNice();
+    return say(memory.wishes.length?
+      "Ho ho ho! Hello"+nm()+"! It's so good to see you. I have your wish for "+
+        memory.wishes[0]+" right here in my big book."+askH[0]:
+      pick("hello",[
       "Ho ho ho! Hello"+nm()+"! It's so good to see you. Have you been good this year?",
       "Well hello there"+nm()+"! Santa was just thinking about you. What are you wishing for this Christmas?"]),
-      {expr:"happy",wave:true,pending:"wish"});
+      {expr:"happy",wave:true,pending:memory.wishes.length?askH[1]:"wish"});
+  }
   if(m("what did you say","say that again","repeat","i didn't hear","didnt hear"))
     return say(memory.lastSantaLine?
       "Of course"+nm()+"! I said: "+memory.lastSantaLine:
@@ -2851,7 +3386,7 @@ function respond(t,original,learned){
       return say(bits.join(" "),{expr:"happy",pending:null});
     }
     return say("Ho ho ho! Tell me your name, and Santa will remember it forever. Just say, my name is, and then your name.",
-      {expr:"happy",pending:null});
+      {expr:"happy",pending:"name"});
   }
   if(m("i have a wish","my wish","wish list","i wish","my wishes")){
     if(memory.wishes.length)
@@ -2878,29 +3413,21 @@ function respond(t,original,learned){
     return say("That's alright"+nm()+"! Santa is happy just talking with you. Would you like a joke instead?",
       {expr:"happy",pending:"joke-offer"});
 
-  /* curious questions Santa can still answer playfully */
-  var isQuestion=original.indexOf("?")>-1||/^(what|who|where|when|why|how|can|do|does|is|are)\b/i.test(original.trim());
-  if(isQuestion){
-    if(m("how many reindeer"))return say("Nine reindeer pull my sleigh"+nm()+
-      " — Dasher, Dancer, Prancer, Vixen, Comet, Cupid, Donner, Blitzen, and Rudolph with his glowing nose!",
-      {expr:"happy",pending:"reindeer"});
-    if(m("how many elves","how many toys","how many presents"))
-      return say("More than snowflakes in a snowstorm"+nm()+
-        "! The elves stopped counting at a million and just kept wrapping. Ho ho ho!",
-        {expr:"happy",pending:null});
-    if(m("can you"))return say(pick("can-you",[
-      "With a little Christmas magic, Santa can do almost anything"+nm()+"! Watch this — ho ho ho!",
-      "Ho ho ho! Let me try my best for you"+nm()+". Christmas magic, do your work!"]),
-      {laugh:true,expr:"laugh",pending:null});
-    return say(pick("curious",[
-      "What a clever question"+nm()+"! The elves and I talk about that over cocoa. What do YOU think?",
-      "Ho ho ho, you ask the best questions"+nm()+"! Christmas magic keeps a few secrets, even from Santa. Tell me more about what you're thinking.",
-      "Hmm, let me scratch my beard and think"+nm()+"… I believe the answer sparkles somewhere between kindness and magic. What else shall we talk about?"]),
-      {expr:"thinking",pending:null});
-  }
-
-  /* on longer calls Santa keeps opening fresh topics so it never stalls */
-  if(memory.turns>=6&&memory.turns%5===0){
+  /* A statement Santa has no script for: reflect THEIR words back
+     and stay on their topic. Never pivot to an unrelated question,
+     never re-ask the wish, never cover up not knowing. */
+  var likeMatch=original.match(/\bi (?:really )?(?:like|love|enjoy) (.+?)[.!?]*$/i);
+  if(likeMatch&&likeMatch[1].length<=40)
+    return say("Ho ho ho! You love "+likeMatch[1].trim()+""+nm()+
+      " — Santa heard that, and it's going in my big book. Tell me a little more about it.",
+      {expr:"happy",pending:null});
+  var haveMatch=original.match(/\bi (?:have|got) (?:a |an |the )?(.+?)[.!?]*$/i);
+  if(haveMatch&&haveMatch[1].length<=40&&!/^(a wish|to)\b/i.test(haveMatch[1]))
+    return say("Ho ho ho! "+cap(haveMatch[1].trim())+""+nm()+
+      " — splendid. Tell me a little more about it.",
+      {expr:"happy",pending:null});
+  var vague=words<=3&&m("wow","cool","awesome","amazing","fun","nice","great","good","yeah","yep");
+  if(vague&&memory.turns>=4){
     var discovery=[
       "Tell me"+nm()+", what is the very best part of Christmas for you?",
       "If you could build any toy in my workshop, what would you make"+nm()+"?",
@@ -2909,37 +3436,19 @@ function respond(t,original,learned){
       "If you could name a brand-new reindeer, what would you call it"+nm()+"?",
       "What kind thing could we do tomorrow to make someone smile"+nm()+"?",
       "What is your favorite book or movie right now"+nm()+"?",
-      "If it snows tomorrow, what will you build first"+nm()+" — a snowman or a snow fort?"];
-    var dq=discovery[Math.floor(memory.turns/5)%discovery.length];
+      "If it snows tomorrow, what will you build first"+nm()+" \u2014 a snowman or a snow fort?"];
+    var dq=discovery[Math.floor(memory.turns/2)%discovery.length];
     if(!memory.topics[dq]){memory.topics[dq]=true;
       return say(dq,{expr:"happy",pending:null});}
   }
-
-  /* warm, memory-aware fallbacks that reflect the child's own words */
-  var stop={the:1,and:1,that:1,this:1,with:1,have:1,what:1,when:1,then:1,
-    really:1,very:1,just:1,like:1,love:1,want:1,santa:1,christmas:1,please:1};
-  var content=t.trim().split(/\s+/).filter(function(w){return w.length>3&&!stop[w]});
-  var topic=content.length?content.sort(function(a,b){return b.length-a.length})[0]:"";
-  var fallbacks=[
-    topic?("Ho ho ho! Tell me more about "+topic+nm()+". Santa is all ears!")
-      :("Ho ho ho! Tell me more"+nm()+". Santa is all ears."),
-    memory.wishes.length?("I have your wish for "+memory.wishes[0]+
-      " right here in my big book"+nm()+". What else shall we talk about — a joke, or the Nice List?")
-      :"Wonderful! And what are you wishing for this Christmas? Tell Santa everything.",
-    memory.interests.length?("Tell me"+nm()+", what's your favorite thing about "+
-      memory.interests[memory.interests.length-1].toLowerCase()+"?")
-      :"Ho ho ho! What do you love to play with most"+nm()+"?",
-    "That's marvelous"+nm()+"! Would you like to hear a joke, or shall we check the Nice List?",
-    topic?("Ooh, "+topic+"! The elves will want to hear about that"+nm()+
-      ". And what are you wishing for this year?")
-      :("You make Santa smile"+nm()+"! What is at the top of your wish list?")
-  ];
-  var cb=memoryCallback(); if(cb)fallbacks.push(cb);
-  fallbacks.push(bigWordLine()+" What shall we talk about next"+nm()+"?");
-  var fb=fallbacks[call.fallbackIdx++%fallbacks.length];
-  var pend=fb.indexOf("joke")>-1?"joke-offer":
-    (fb.indexOf("wishing")>-1||fb.indexOf("wish list")>-1)?"wish":null;
-  return say(fb,{expr:"happy",pending:pend});
+  var phrase=original.trim().replace(/[.!?]+$/,"").slice(0,70);
+  var reflect=[
+    "Ho ho ho! \u201C"+phrase+"\u201D \u2014 Santa heard every word"+nm()+". Tell me a little more about that.",
+    "Well now"+nm()+" \u2014 "+phrase.charAt(0).toLowerCase()+phrase.slice(1)+
+      ". That's going in my big book. Tell me a little more.",
+    "Ho ho ho, I do love hearing that"+nm()+". Tell me a little more about it \u2014 Santa is all ears."];
+  return say(reflect[call.fallbackIdx++%reflect.length],
+    {expr:"happy",pending:null});
 }
 
 
@@ -2988,7 +3497,13 @@ var handsFree={mic:true,camera:true,micDenied:false,micBroken:false,
 var ear={session:null,mode:"off", /* off | listening | speaking */
   santaText:"",santaStartedAt:0,santaEndedAt:0,
   failures:0,everStarted:false,restartTimer:null,lastSnowEars:0,
-  lastSentText:"",lastSentAt:0};
+  lastSentText:"",lastSentAt:0,
+  /* Dead-ear detection: a session can "start" yet hear nothing at
+     all (mic held by another app, a hung recognition service) while
+     the screen cheerfully says Listening. Count the empty cycles so
+     that state is caught, explained, and retried — never silent. */
+  emptyCycles:0,quickCycles:0,captureRetries:0,retryTimer:null,
+  listeningSince:0,lastSpeechAt:0,hintAt:0};
 var MIC_UNAVAILABLE_MSG="🎤 Santa can't hear you in this app. Open this page in Chrome and allow the microphone — or tap the keyboard button below to type.";
 var MIC_BLOCKED_MSG="🎤 The microphone is blocked. Allow microphone access for Chrome in your phone settings, then tap the mic button — or tap the keyboard button below to type.";
 function resetHandsFree(){
@@ -2998,6 +3513,9 @@ function resetHandsFree(){
   handsFree.announced=false;handsFree.emptyStreak=0;handsFree.snowEars=0;
   ear.failures=0;ear.everStarted=false;ear.santaText="";ear.mode="off";ear.lastSnowEars=0;
   ear.lastSentText="";ear.lastSentAt=0;
+  ear.emptyCycles=0;ear.quickCycles=0;ear.captureRetries=0;
+  ear.listeningSince=0;ear.lastSpeechAt=0;ear.hintAt=0;
+  if(ear.retryTimer){clearTimeout(ear.retryTimer);ear.retryTimer=null}
   clearMicAlert();heardCaption("");
   updateEarUI();
 }
@@ -3044,6 +3562,24 @@ function showMicProblem(kind){
   else{handsFree.micUnavailable=true;micAlertCaption(MIC_UNAVAILABLE_MSG)}
   setSantaState("Mic unavailable here");
   updateEarUI();
+  if(kind!=="blocked")scheduleEarRetry();
+}
+/* Self-heal: "unavailable" is often just the mic being busy for a
+   moment (another call or app holding it). Keep quietly retrying
+   every few seconds; the moment the mic frees up, Santa hears again
+   with no restart and no button hunt. The instruction stays on
+   screen until a session actually starts. */
+function scheduleEarRetry(){
+  if(ear.retryTimer||!call.on)return;
+  ear.retryTimer=setTimeout(function(){
+    ear.retryTimer=null;
+    if(!call.on||!handsFree.mic||!handsFree.micUnavailable)return;
+    handsFree.micUnavailable=false;
+    ear.failures=0;ear.captureRetries=0;ear.quickCycles=0;
+    if(ear.mode==="off")ear.mode="listening";
+    ensureEar();
+    if(handsFree.micUnavailable)scheduleEarRetry();
+  },9000);
 }
 /* Ask once per call, up front: an already-denied mic is reported in
    the first second instead of after a silent failed session. */
@@ -3071,13 +3607,14 @@ function restartEarSoon(delay){
   },delay==null?30:delay);
 }
 function clearEarTimers(s){
-  ["silenceTimer","watchdogTimer","maxTimer"].forEach(function(k){
+  ["silenceTimer","watchdogTimer","maxTimer","deadTimer"].forEach(function(k){
     if(s[k]){clearTimeout(s[k]);s[k]=null}
   });
 }
 function stopRecognition(){
   /* Call ended / preview over / cancel: ear fully off. */
   if(ear.restartTimer){clearTimeout(ear.restartTimer);ear.restartTimer=null}
+  if(ear.retryTimer){clearTimeout(ear.retryTimer);ear.retryTimer=null}
   if(ear.session){
     var s=ear.session;s.finished=true;clearEarTimers(s);
     if(s.rec){try{s.rec.abort()}catch(e){}}
@@ -3092,12 +3629,22 @@ function santaFinishedSpeaking(){
   if(scene.classList.contains("speaking"))return; /* follow-up line started */
   ear.mode=call.on?"listening":"off";
   ear.santaEndedAt=Date.now();
+  ear.listeningSince=Date.now();ear.emptyCycles=0; /* fresh turn */
   if(ear.session&&!ear.session.barge){ear.session.bestText="";ear.session.echoText=""}
-  listeningCaption();
-  if(handsFree.micDenied||handsFree.micBroken||handsFree.micUnavailable)
-    setSantaState("Mic unavailable here");
-  else if(call.on&&!handsFree.mic)setSantaState("Mic off");
-  else if(call.on)setSantaState("🎤 Listening");
+  /* Never say "Listening… talk now" when the mic cannot hear: that
+     exact lie is what left a caller talking to a silent Santa.
+     A dead or off mic re-shows its plain instruction instead. */
+  if(handsFree.micDenied){
+    micAlertCaption(MIC_BLOCKED_MSG);setSantaState("Mic unavailable here");
+  }else if(handsFree.micBroken||handsFree.micUnavailable){
+    micAlertCaption(MIC_UNAVAILABLE_MSG);setSantaState("Mic unavailable here");
+  }else if(call.on&&!handsFree.mic){
+    micAlertCaption("🎤 Mic off. Tap the mic button to turn it back on — or tap the keyboard button below to type.");
+    setSantaState("Mic off");
+  }else{
+    listeningCaption();
+    if(call.on)setSantaState("🎤 Listening");
+  }
   updateEarUI();
   restartEarSoon(350); /* brief tail guard, then he is listening */
 }
@@ -3174,7 +3721,18 @@ function finishEarSession(s){
   if(err==="not-allowed"||err==="service-not-allowed"){
     updateEarUI();showMicProblem("blocked");return;
   }
-  if(err==="audio-capture"){updateEarUI();showMicProblem("unavailable");return}
+  if(err==="audio-capture"){
+    /* Mic busy (another call/app holding it) is usually temporary:
+       retry a few times with growing pauses before saying so, and
+       even then keep the slow self-heal retry running. */
+    ear.captureRetries++;
+    if(call.on&&handsFree.mic&&ear.captureRetries<=5){
+      updateEarUI();
+      if(earShouldRun())restartEarSoon(700*ear.captureRetries);
+      return;
+    }
+    updateEarUI();showMicProblem("unavailable");return;
+  }
   if(text&&call.on&&(ear.mode!=="speaking"||isBargeIn(text))){
     /* Recognition ended with words captured: that IS the end of the
        sentence — answer now, don't wait out a silence timer. Words
@@ -3196,14 +3754,32 @@ function finishEarSession(s){
       "Ho ho ho! My ears are full of snow. Say that once more, nice and loud, and Santa will hear you!");
     return;
   }
-  /* Silence, echo, no-speech, aborted, network: restart instantly.
-     Repeated network/service failures with never a successful start
-     mean voice talk does not work in this webview — say so plainly. */
-  var delay=30;
+  /* Silence, echo, no-speech, aborted, network: restart — but count
+     the empty cycles. Sessions that die instantly over and over, or
+     a long stretch with not one sound heard, mean the ear is deaf
+     (mic held elsewhere / hung service), not that the child is
+     quiet: back off instead of hammering the phone's audio mode,
+     say so plainly, and point at the tap-a-question fallback. */
+  var delay=30,nowMs=Date.now();
+  var dur=s.createdAt?nowMs-s.createdAt:9999;
+  if(ear.mode==="listening"&&!s.heardSpeech){
+    ear.emptyCycles++;
+    if(dur<900)ear.quickCycles++;else ear.quickCycles=0;
+    if(ear.quickCycles>=2)delay=Math.min(300*ear.quickCycles,1500);
+    if(ear.quickCycles>=6&&!ear.lastSpeechAt){
+      updateEarUI();showMicProblem("unavailable");return;
+    }
+    if(ear.listeningSince&&nowMs-ear.listeningSince>16000&&
+       ear.lastSpeechAt<ear.listeningSince&&nowMs-ear.hintAt>45000&&
+       call.on&&handsFree.mic&&!handsFree.micDenied&&!handsFree.micUnavailable){
+      ear.hintAt=nowMs;
+      micAlertCaption("\uD83C\uDFA4 Santa can't hear you yet — talk close to the phone, or tap a question below.");
+    }
+  }
   if(err==="network"||err==="service-not-available"||err==="language-not-supported"){
     ear.failures++;
     if(!ear.everStarted&&ear.failures>=3){updateEarUI();showMicProblem("unavailable");return}
-    delay=Math.min(300*ear.failures,1200);
+    delay=Math.max(delay,Math.min(300*ear.failures,1200));
   }
   updateEarUI();
   if(earShouldRun())restartEarSoon(delay);
@@ -3211,8 +3787,8 @@ function finishEarSession(s){
 function startEarSession(){
   if(ear.session||!earShouldRun())return;
   var s={rec:null,bestText:"",echoText:"",stripPrefix:"",error:"",finished:false,
-    started:false,barge:false,heardSpeech:false,speechStartedAt:0,
-    silenceTimer:null,watchdogTimer:null,maxTimer:null};
+    started:false,barge:false,heardSpeech:false,speechStartedAt:0,createdAt:Date.now(),
+    silenceTimer:null,watchdogTimer:null,maxTimer:null,deadTimer:null};
   ear.session=s;activeMic=s;micStarting=true;listening=false;
   if(ear.mode==="off")ear.mode="listening";
   updateEarUI();
@@ -3234,6 +3810,19 @@ function startEarSession(){
     if(s.bestText&&ear.mode!=="speaking")armSilenceTimer(s,10);
     else if(s.rec){try{s.rec.stop()}catch(e){}}
   },30000);
+  /* Zombie watchdog: a healthy silent session ends itself in ~5s.
+     One still hanging at 9s with nothing heard is deaf — recycle it
+     for a fresh session instead of "Listening" forever at a child
+     who is talking. Words already captured keep their session. */
+  var armDeadTimer=function(){
+    s.deadTimer=setTimeout(function(){
+      if(s.finished||ear.session!==s||ear.mode!=="listening")return;
+      if(s.bestText){armDeadTimer();return}
+      if(s.rec){try{s.rec.abort()}catch(e){}}
+      finishEarSession(s);
+    },9000);
+  };
+  armDeadTimer();
   var r;
   try{r=new Rec()}catch(e){s.error="audio-capture";finishEarSession(s);return}
   s.rec=r;rec=r;
@@ -3241,16 +3830,18 @@ function startEarSession(){
   r.onstart=function(){
     if(ear.session!==s)return;
     s.started=true;micStarting=false;listening=true;
-    ear.everStarted=true;ear.failures=0;
+    ear.everStarted=true;ear.failures=0;ear.captureRetries=0;
     clearMicAlert();
+    if(ear.mode==="listening"){listeningCaption();setSantaState("\uD83C\uDFA4 Listening")}
     if(!handsFree.announced){handsFree.announced=true;
       toast("Santa is listening — just talk, no buttons needed")}
     updateEarUI();
   };
   r.onspeechstart=function(){
     if(ear.session!==s)return;
-    s.heardSpeech=true;
+    s.heardSpeech=true;ear.lastSpeechAt=Date.now();ear.emptyCycles=0;
     if(!s.speechStartedAt)s.speechStartedAt=Date.now();
+    clearMicAlert(); /* he CAN hear — any can't-hear hint comes down */
     if(ear.mode==="listening")setSantaState("🎤 I hear you");
   };
   r.onspeechend=function(){
@@ -3323,7 +3914,8 @@ function startEarSession(){
       heard=tail3;
     }
     if(heard===s.bestText)return;
-    s.bestText=heard;
+    s.bestText=heard;ear.lastSpeechAt=Date.now();ear.emptyCycles=0;ear.quickCycles=0;
+    clearMicAlert();
     heardCaption(heard); /* live words while the child is still talking */
     setSantaState("🎤 I hear you");
     armSilenceTimer(s,finals.length?500:650);
@@ -3372,7 +3964,10 @@ $("micBtn").onclick=function(){
   }
   handsFree.mic=true;
   handsFree.micDenied=false;handsFree.micBroken=false;handsFree.micUnavailable=false;
-  ear.failures=0;clearMicAlert();
+  ear.failures=0;ear.quickCycles=0;ear.captureRetries=0;ear.emptyCycles=0;
+  ear.listeningSince=Date.now();
+  if(ear.retryTimer){clearTimeout(ear.retryTimer);ear.retryTimer=null}
+  clearMicAlert();
   if(!Rec||window.isSecureContext===false){showMicProblem("unavailable");return}
   ear.mode=scene.classList.contains("speaking")?"speaking":"listening";
   listeningCaption();
@@ -3457,6 +4052,7 @@ $("notesBtn").onclick=function(){$("notes").classList.toggle("on");renderNotes()
 $("fxBtn").onclick=function(){snowBoost=260;toast("Christmas magic!")};
 $("callSanta").addEventListener("click",function(){
   if(!call.on)return;
+  if(replaySantaVoice())return; /* tap-to-hear beats the ho-ho */
   santaLaugh();santaWave();snowBoost=160;
   speakRecorded("hoho","Ho ho ho ho!");
 });
