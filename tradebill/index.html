@@ -1,0 +1,134 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TradeBill — Estimates, Invoices & Payment Reminders for Contractors</title>
+<meta name="description" content="TradeBill helps contractors create estimates and invoices, track clients, send payment reminders, and get paid faster.">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:#0f172a;color:#e5e7eb}
+a{color:#38bdf8}button,input,select,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:10px;padding:10px 14px;background:#f59e0b;color:#111827;font-weight:700}
+button.secondary{background:#1e293b;color:#e5e7eb;border:1px solid #334155}button.danger{background:#7f1d1d;color:#fecaca}button.ghost{background:transparent;color:#cbd5e1}
+input,select,textarea{width:100%;padding:11px;border-radius:10px;border:1px solid #334155;background:#020617;color:#f8fafc}
+label{font-size:13px;color:#94a3b8;display:block;margin:10px 0 5px}.wrap{max-width:1180px;margin:auto;padding:18px}
+header{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.logo{font-size:30px;font-weight:900}.logo span{color:#f59e0b}
+.tag{color:#94a3b8}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin:18px 0}
+.card{background:#111827;border:1px solid #1f2937;border-radius:16px;padding:16px;box-shadow:0 10px 30px #0005}.stat{font-size:30px;font-weight:900}.muted{color:#94a3b8;font-size:14px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}nav button{background:#1e293b;color:#e5e7eb}nav button.active{background:#f59e0b;color:#111827}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:11px;border-bottom:1px solid #1f2937;vertical-align:top}th{color:#94a3b8;font-size:13px}
+.pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:800}.paid{background:#14532d;color:#bbf7d0}.sent{background:#1e3a8a;color:#bfdbfe}.draft{background:#334155;color:#e2e8f0}.overdue{background:#7f1d1d;color:#fecaca}.approved{background:#713f12;color:#fde68a}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row>*{flex:1}.row .fit{flex:0 0 auto}.hidden{display:none!important}
+dialog{border:1px solid #334155;background:#0b1220;color:#e5e7eb;border-radius:18px;max-width:760px;width:94vw;max-height:92vh;overflow:auto}dialog::backdrop{background:#000a}
+.line{display:grid;grid-template-columns:2fr .7fr .9fr auto;gap:8px;margin:8px 0}.total{font-size:22px;font-weight:900;text-align:right;margin-top:12px}
+#printArea{background:white;color:#111827;border-radius:12px;padding:28px}.print-head{display:flex;justify-content:space-between;gap:20px}.print-head h1{margin:0}
+@media(max-width:700px){th:nth-child(3),td:nth-child(3){display:none}.line{grid-template-columns:1fr 70px 90px auto}.wrap{padding:12px}}
+@media print{body{background:white}.no-print{display:none!important}.wrap{padding:0}#printArea{box-shadow:none;border-radius:0}}
+</style></head><body><div class="wrap">
+<header class="no-print"><div><div class="logo">Trade<span>Bill</span></div><div class="tag">Estimates, invoices & payment reminders for contractors. Get paid without chasing.</div></div>
+<div class="row fit"><button onclick="openDoc('estimate')">+ Estimate</button><button onclick="openDoc('invoice')">+ Invoice</button></div></header>
+
+<section class="grid no-print" id="stats"></section>
+<nav class="no-print" id="tabs"></nav>
+<main id="view" class="no-print"></main>
+<section id="printWrap" class="hidden"><div class="row no-print" style="margin:14px 0"><button class="fit" onclick="window.print()">Print / Save PDF</button><button class="secondary fit" onclick="closePrint()">Back</button></div><div id="printArea"></div></section>
+<footer class="muted no-print" style="margin:28px 0">TradeBill demo — data stays in this browser (localStorage). Add your Stripe/Square/Cash App payment link in Settings.</footer>
+</div>
+
+<dialog id="docDlg"><form method="dialog" id="docForm">
+<h2 id="docTitle">Invoice</h2><input type="hidden" id="d_id"><input type="hidden" id="d_type">
+<div class="row"><div><label>Client</label><select id="d_client"></select></div><div><label>Status</label><select id="d_status"><option>draft</option><option>sent</option><option>approved</option><option>paid</option></select></div></div>
+<div class="row"><div><label>Issue date</label><input type="date" id="d_issue"></div><div><label>Due date</label><input type="date" id="d_due"></div><div><label>Job / title</label><input id="d_job" placeholder="Kitchen remodel deposit"></div></div>
+<label>Line items</label><div id="lines"></div><button type="button" class="secondary" onclick="addLine()">+ Add line</button>
+<div class="row"><div><label>Tax %</label><input type="number" step="0.01" id="d_tax" value="0"></div><div><label>Discount $</label><input type="number" step="0.01" id="d_discount" value="0"></div><div><label>Deposit paid $</label><input type="number" step="0.01" id="d_deposit" value="0"></div></div>
+<label>Notes</label><textarea id="d_notes" rows="3" placeholder="Payment due on completion. Thank you!"></textarea>
+<div class="total" id="d_total"></div>
+<div class="row" style="margin-top:14px"><button type="button" class="secondary" onclick="docDlg.close()">Cancel</button><button type="button" onclick="saveDoc()">Save</button></div>
+</form></dialog>
+
+<dialog id="clientDlg"><h2>Client</h2><input type="hidden" id="c_id">
+<label>Name</label><input id="c_name"><label>Phone</label><input id="c_phone" placeholder="555-555-5555"><label>Email</label><input id="c_email">
+<label>Address</label><input id="c_address"><label>Notes</label><textarea id="c_notes" rows="2"></textarea>
+<div class="row" style="margin-top:14px"><button class="secondary" onclick="clientDlg.close()">Cancel</button><button onclick="saveClient()">Save client</button></div></dialog>
+
+<script>
+const $=id=>document.getElementById(id), money=n=>'$'+Number(n||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+const today=()=>new Date().toISOString().slice(0,10), plus=d=>{let x=new Date();x.setDate(x.getDate()+d);return x.toISOString().slice(0,10)}, uid=()=>Math.random().toString(36).slice(2,9);
+let tab='dashboard', query='';
+function seed(){return{business:{name:'Demo Contracting LLC',phone:'555-010-2030',email:'billing@democontracting.example',payLink:'https://buy.stripe.com/example'},seq:1003,
+clients:[{id:'c1',name:'Maria Lopez',phone:'555-214-7788',email:'maria@example.com',address:'12 Oak St',notes:'Prefers text reminders'},{id:'c2',name:'Johnson Properties',phone:'555-900-4411',email:'ap@johnsonproperties.example',address:'400 Main St',notes:'Net 14'}],
+docs:[
+{id:'d1',type:'invoice',num:'INV-1001',client:'c1',status:'sent',issue:plus(-9),due:plus(-2),job:'Bathroom tile repair',items:[{desc:'Labor — tile repair',qty:6,price:85},{desc:'Materials',qty:1,price:142.5}],tax:0,discount:0,deposit:200,notes:'Balance due on completion.'},
+{id:'d2',type:'invoice',num:'INV-1002',client:'c2',status:'paid',issue:plus(-20),due:plus(-6),job:'Rental turnover paint',items:[{desc:'Interior paint, 2BR',qty:1,price:1450}],tax:0,discount:50,deposit:0,notes:''},
+{id:'d3',type:'estimate',num:'EST-1003',client:'c1',status:'sent',issue:today(),due:plus(14),job:'Deck repair estimate',items:[{desc:'Replace deck boards',qty:12,price:65},{desc:'Stain & seal',qty:1,price:380}],tax:6,discount:0,deposit:0,notes:'Valid 14 days.'}]}}
+let db; try{db=JSON.parse(localStorage.tradebill)||seed()}catch(e){db=seed()}
+const save=()=>localStorage.tradebill=JSON.stringify(db);
+const client=id=>db.clients.find(c=>c.id===id)||{name:'—'};
+function totals(d){let sub=d.items.reduce((s,i)=>s+(+i.qty||0)*(+i.price||0),0),tax=sub*(+d.tax||0)/100,total=sub+tax-(+d.discount||0),bal=total-(+d.deposit||0);return{sub,tax,total,bal}}
+const overdue=d=>d.type==='invoice'&&d.status!=='paid'&&d.due<today();
+const statusPill=d=>`<span class="pill ${overdue(d)?'overdue':d.status}">${overdue(d)?'overdue':d.status}</span>`;
+function render(){save();
+ let inv=db.docs.filter(d=>d.type==='invoice'),open=inv.filter(d=>d.status!=='paid'),paid=inv.filter(d=>d.status==='paid');
+ $('stats').innerHTML=[['Open balance',money(open.reduce((s,d)=>s+totals(d).bal,0))],['Overdue',money(open.filter(overdue).reduce((s,d)=>s+totals(d).bal,0))],['Paid',money(paid.reduce((s,d)=>s+totals(d).total,0))],['Estimates out',db.docs.filter(d=>d.type==='estimate'&&d.status==='sent').length]]
+ .map(x=>`<div class="card"><div class="muted">${x[0]}</div><div class="stat">${x[1]}</div></div>`).join('');
+ $('tabs').innerHTML=['dashboard','invoices','estimates','clients','settings'].map(t=>`<button class="${tab===t?'active':''}" onclick="tab='${t}';render()">${t[0].toUpperCase()+t.slice(1)}</button>`).join('');
+ if(tab==='clients')return renderClients(); if(tab==='settings')return renderSettings();
+ let list=db.docs.filter(d=>tab==='dashboard'?true:d.type===(tab==='invoices'?'invoice':'estimate'))
+  .filter(d=>(d.num+d.job+client(d.client).name).toLowerCase().includes(query.toLowerCase())).sort((a,b)=>b.issue.localeCompare(a.issue));
+ $('view').innerHTML=`<div class="card"><div class="row"><input placeholder="Search number, job, client…" value="${query}" oninput="query=this.value;render();this.focus();this.setSelectionRange(this.value.length,this.value.length)">
+ <button class="fit" onclick="openDoc('${tab==='estimates'?'estimate':'invoice'}')">+ New</button></div>
+ <table><tr><th>Number</th><th>Client / Job</th><th>Due</th><th>Status</th><th>Balance</th><th></th></tr>
+ ${list.map(d=>`<tr><td><b>${d.num}</b><div class="muted">${d.type}</div></td><td>${client(d.client).name}<div class="muted">${d.job||''}</div></td><td>${d.due}</td><td>${statusPill(d)}</td><td><b>${money(totals(d).bal)}</b></td>
+ <td style="white-space:nowrap"><button class="secondary" onclick="openDoc('${d.type}','${d.id}')">Edit</button> <button class="secondary" onclick="showPrint('${d.id}')">Print</button>
+ ${d.type==='estimate'?`<button class="secondary" onclick="convertDoc('${d.id}')">→ Invoice</button>`:''}
+ ${d.type==='invoice'&&d.status!=='paid'?`<button onclick="remind('${d.id}')">Remind</button> <button class="secondary" onclick="markPaid('${d.id}')">Paid</button>`:''}
+ <button class="ghost" onclick="delDoc('${d.id}')">✕</button></td></tr>`).join('')||'<tr><td colspan=6 class=muted>Nothing here yet.</td></tr>'}</table></div>`}
+function renderClients(){$('view').innerHTML=`<div class="card"><div class="row"><h3 style="margin:0">Clients</h3><button class="fit" onclick="openClient()">+ Client</button></div>
+<table><tr><th>Name</th><th>Contact</th><th>Open balance</th><th></th></tr>${db.clients.map(c=>{let bal=db.docs.filter(d=>d.client===c.id&&d.type==='invoice'&&d.status!=='paid').reduce((s,d)=>s+totals(d).bal,0);
+return`<tr><td><b>${c.name}</b><div class="muted">${c.address||''}</div></td><td>${c.phone||''}<div class="muted">${c.email||''}</div></td><td>${money(bal)}</td>
+<td><button class="secondary" onclick="openClient('${c.id}')">Edit</button> <button class="ghost" onclick="delClient('${c.id}')">✕</button></td></tr>`}).join('')}</table></div>`}
+function renderSettings(){let b=db.business;$('view').innerHTML=`<div class="card"><h3>Business settings</h3>
+<label>Business name</label><input id="b_name" value="${b.name||''}"><label>Phone</label><input id="b_phone" value="${b.phone||''}">
+<label>Email</label><input id="b_email" value="${b.email||''}"><label>Card payment link (Stripe / Square / Cash App)</label><input id="b_pay" value="${b.payLink||''}" placeholder="https://buy.stripe.com/…">
+<div class="row" style="margin-top:14px"><button onclick="saveSettings()">Save settings</button><button class="secondary" onclick="exportData()">Export backup</button>
+<button class="secondary" onclick="document.getElementById('imp').click()">Import backup</button><input id="imp" type="file" accept=".json" class="hidden" onchange="importData(this)">
+<button class="danger" onclick="if(confirm('Reset demo data?')){db=seed();render()}">Reset demo</button></div></div>`}
+function saveSettings(){db.business={name:$('b_name').value,phone:$('b_phone').value,email:$('b_email').value,payLink:$('b_pay').value};render();alert('Saved')}
+function exportData(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));a.download='tradebill-backup.json';a.click()}
+function importData(inp){inp.files[0].text().then(t=>{db=JSON.parse(t);render();alert('Imported')})}
+function addLine(i={desc:'',qty:1,price:0}){let d=document.createElement('div');d.className='line';
+d.innerHTML=`<input class="ld" placeholder="Description" value="${i.desc||''}"><input class="lq" type="number" step="any" value="${i.qty}"><input class="lp" type="number" step="any" value="${i.price}"><button type="button" class="ghost" onclick="this.parentNode.remove();calc()">✕</button>`;
+d.oninput=calc;$('lines').append(d);calc()}
+function readLines(){return[...document.querySelectorAll('.line')].map(r=>({desc:r.querySelector('.ld').value,qty:+r.querySelector('.lq').value||0,price:+r.querySelector('.lp').value||0})).filter(i=>i.desc||i.price)}
+function calc(){let d={items:readLines(),tax:+$('d_tax').value||0,discount:+$('d_discount').value||0,deposit:+$('d_deposit').value||0};let t=totals(d);
+$('d_total').textContent=`Total ${money(t.total)} · Balance ${money(t.bal)}`}
+['d_tax','d_discount','d_deposit'].forEach(id=>document.addEventListener('input',e=>{if(e.target.id===id)calc()}));
+function openDoc(type,id){let d=db.docs.find(x=>x.id===id);$('docTitle').textContent=(d?'Edit ':'New ')+type;$('d_id').value=id||'';$('d_type').value=type;
+$('d_client').innerHTML=db.clients.map(c=>`<option value="${c.id}">${c.name}</option>`).join('')||'<option value="">Add a client first</option>';
+$('d_client').value=d?.client||db.clients[0]?.id||'';$('d_status').value=d?.status||'draft';$('d_issue').value=d?.issue||today();$('d_due').value=d?.due||plus(14);
+$('d_job').value=d?.job||'';$('d_tax').value=d?.tax||0;$('d_discount').value=d?.discount||0;$('d_deposit').value=d?.deposit||0;$('d_notes').value=d?.notes||'';
+$('lines').innerHTML='';(d?.items?.length?d.items:[{}]).forEach(addLine);calc();$('docDlg').showModal()}
+function saveDoc(){if(!$('d_client').value)return alert('Add a client first');let id=$('d_id').value,type=$('d_type').value;
+let d={id:id||uid(),type,num:db.docs.find(x=>x.id===id)?.num||((type==='invoice'?'INV-':'EST-')+(++db.seq)),client:$('d_client').value,status:$('d_status').value,
+issue:$('d_issue').value,due:$('d_due').value,job:$('d_job').value,items:readLines(),tax:+$('d_tax').value||0,discount:+$('d_discount').value||0,deposit:+$('d_deposit').value||0,notes:$('d_notes').value};
+db.docs=id?db.docs.map(x=>x.id===id?d:x):[d,...db.docs];$('docDlg').close();render()}
+function delDoc(id){if(confirm('Delete this document?')){db.docs=db.docs.filter(d=>d.id!==id);render()}}
+function markPaid(id){db.docs.find(d=>d.id===id).status='paid';render()}
+function convertDoc(id){let e=db.docs.find(d=>d.id===id);let d={...structuredClone(e),id:uid(),type:'invoice',num:'INV-'+(++db.seq),status:'draft',issue:today(),due:plus(14)};db.docs.unshift(d);tab='invoices';render();alert('Created '+d.num)}
+function remind(id){let d=db.docs.find(x=>x.id===id),c=client(d.client),t=totals(d);
+let msg=`Hi ${c.name}, friendly reminder from ${db.business.name}: invoice ${d.num} for ${d.job||'your job'} has a balance of ${money(t.bal)}, due ${d.due}.${db.business.payLink?' Pay by card here: '+db.business.payLink:''} Thank you!`;
+let choice=prompt('Reminder ready. Type: copy, text, email, or share', 'copy');if(!choice)return;
+if(choice==='copy')navigator.clipboard.writeText(msg).then(()=>alert('Copied — paste it anywhere'));
+else if(choice==='text')location.href='sms:'+(c.phone||'')+'?&body='+encodeURIComponent(msg);
+else if(choice==='email')location.href='mailto:'+(c.email||'')+'?subject='+encodeURIComponent('Reminder: '+d.num)+'&body='+encodeURIComponent(msg);
+else if(navigator.share)navigator.share({title:d.num,text:msg});else navigator.clipboard.writeText(msg)}
+function openClient(id){let c=db.clients.find(x=>x.id===id)||{};$('c_id').value=id||'';$('c_name').value=c.name||'';$('c_phone').value=c.phone||'';$('c_email').value=c.email||'';$('c_address').value=c.address||'';$('c_notes').value=c.notes||'';$('clientDlg').showModal()}
+function saveClient(){let id=$('c_id').value,c={id:id||uid(),name:$('c_name').value,phone:$('c_phone').value,email:$('c_email').value,address:$('c_address').value,notes:$('c_notes').value};
+if(!c.name)return alert('Name required');db.clients=id?db.clients.map(x=>x.id===id?c:x):[...db.clients,c];$('clientDlg').close();render()}
+function delClient(id){if(confirm('Delete client?')){db.clients=db.clients.filter(c=>c.id!==id);render()}}
+function showPrint(id){let d=db.docs.find(x=>x.id===id),c=client(d.client),t=totals(d),b=db.business;
+$('printArea').innerHTML=`<div class="print-head"><div><h1>${b.name}</h1><div>${b.phone||''} · ${b.email||''}</div></div>
+<div style="text-align:right"><h1>${d.type.toUpperCase()}</h1><b>${d.num}</b><div>Issued ${d.issue}<br>Due ${d.due}</div></div></div>
+<p><b>Bill to:</b> ${c.name}<br>${c.address||''}<br>${c.phone||''} ${c.email||''}</p><p><b>${d.job||''}</b></p>
+<table><tr><th>Description</th><th>Qty</th><th>Price</th><th>Amount</th></tr>${d.items.map(i=>`<tr><td>${i.desc}</td><td>${i.qty}</td><td>${money(i.price)}</td><td>${money(i.qty*i.price)}</td></tr>`).join('')}</table>
+<div style="text-align:right;margin-top:14px">Subtotal ${money(t.sub)}<br>Tax ${money(t.tax)}<br>Discount −${money(d.discount)}<br><b>Total ${money(t.total)}</b><br>Deposit paid −${money(d.deposit)}<br><b style="font-size:20px">Balance due ${money(t.bal)}</b></div>
+<p>${d.notes||''}</p>${b.payLink?`<p><b>Pay by card:</b> ${b.payLink}</p>`:''}`;
+$('printWrap').classList.remove('hidden');$('view').classList.add('hidden');scrollTo(0,0)}
+function closePrint(){$('printWrap').classList.add('hidden');$('view').classList.remove('hidden')}
+render();
+</script></body></html>
