@@ -3,6 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Ghost Mode — Disguise Studio</title>
 <meta name="description" content="One tap invisible on a video call. Ghost, black, background replace, avatar, instant return.">
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#07090f">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#07090f;color:#f4f6ff}
@@ -22,11 +23,12 @@ button.big{width:100%;background:#8ef5c8;color:#04120b;font-size:19px;padding:18
 button.ghostbtn{background:#eef2ff;color:#0a0f1e}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
 .small{font-size:13px;color:#93a0c4;line-height:1.5;margin-top:14px}
-video{display:none}
+video#vid{display:none}
 </style></head><body>
-<header><h1>👻 GHOST <span>MODE</span></h1><div class="badge">DISGUISE STUDIO v2</div></header>
+<header><h1>👻 GHOST <span>MODE</span></h1><div class="badge">v3 · CALLS LIVE</div></header>
 <main>
 <div class="stage"><canvas id="out" width="720" height="960"></canvas>
+<video id="remote" playsinline autoplay style="display:none;position:absolute;right:12px;bottom:12px;width:34%;border-radius:14px;border:2px solid #8ef5c8;z-index:3"></video>
 <div class="pill" id="modePill">● LIVE</div><div class="mic" id="micPill">🎙 —</div></div>
 <p id="status">Tap Start camera. Then step out of frame, tap <b>Capture empty room</b>, step back in, and tap <b>Ghost</b> — you disappear, the call keeps going.</p>
 <button class="big" id="startBtn">📷 Start camera</button>
@@ -50,6 +52,12 @@ video{display:none}
 <button id="sceneBtn">🏙 Scene: City</button>
 <button id="voiceBtn">🎙 Voice: Normal</button>
 </div>
+<p class="small" style="margin:16px 2px 8px"><b style="color:#fff">📞 Ghost call</b> — they see exactly this picture, disguise and all</p>
+<div class="row" style="margin-top:0">
+<button id="callBtn" style="background:#19c37d;color:#04120b">📞 Start call & copy link</button>
+<button id="fsBtn">⛶ Full screen</button>
+</div>
+<label class="small" style="display:block;margin-top:12px">Ghost sensitivity <input id="sens" type="range" min="30" max="160" value="70" style="width:55%;vertical-align:middle"></label>
 <div class="row">
 <button id="capBtn">📸 Capture empty room</button>
 <button id="flipBtn">🔄 Flip camera</button>
@@ -57,9 +65,16 @@ video{display:none}
 <button id="shareBtn">🔗 Copy link</button>
 </div>
 <p class="small">Disguises are synthetic and labelled digitally altered — never another real person. This engine goes into the Windows virtual camera for Zoom / Teams / Meet. Double-tap the picture to flip Ghost ⇄ Live instantly. Nothing is uploaded; video stays on this device.</p>
+<section style="margin-top:26px;border:1px solid #232b45;border-radius:20px;padding:20px;background:#0b101f">
+<h2 style="margin:0 0 8px">Ghost Mode for Zoom, Teams & Meet</h2>
+<p class="small" style="margin:0 0 12px">Windows virtual camera is next: pick <b style="color:#fff">Ghost Mode Camera</b> inside any call app, hit one hotkey, vanish. Founding price <b style="color:#8ef5c8">$9/month</b> — free while in beta.</p>
+<button class="big" id="waitBtn">✉ Join the Windows beta list</button>
+<p class="small" style="margin:0">Android/iPhone can't inject a camera into other apps — anyone promising that is lying. Ghost calls above work today; Windows/Mac virtual camera is the universal route.</p>
+</section>
 </main>
 <video id="vid" playsinline muted autoplay></video>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 const vid=document.getElementById('vid'),out=document.getElementById('out'),ctx=out.getContext('2d');
 const statusEl=document.getElementById('status'),pill=document.getElementById('modePill'),micPill=document.getElementById('micPill');
@@ -96,7 +111,7 @@ function computeMask(){
  const cur=sc.getImageData(0,0,SW,SH).data,img=sc.createImageData(SW,SH);
  for(let i=0,p=0;i<cur.length;i+=4,p++){
   const d=Math.abs(cur[i]-bgSmall[i])+Math.abs(cur[i+1]-bgSmall[i+1])+Math.abs(cur[i+2]-bgSmall[i+2]);
-  let m=d>70?1:0; m=maskPrev[p]*0.55+m*0.45; maskPrev[p]=m;
+  let m=d>(+document.getElementById("sens").value)?1:0; m=maskPrev[p]*0.55+m*0.45; maskPrev[p]=m;
   img.data[i]=255;img.data[i+1]=255;img.data[i+2]=255;img.data[i+3]=m*255;}
  maskC.getContext('2d').putImageData(img,0,0);
 }
@@ -187,7 +202,9 @@ function setMode(m){mode=m;pill.textContent=names[m];
  if(m==='blur')say(hasBg?'🌫 You are blurred, room stays sharp.':'Capture the empty room first.')}
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
 document.getElementById('startBtn').onclick=start;
-document.getElementById('capBtn').onclick=captureBg;
+document.getElementById('capBtn').onclick=function(){if(!stream){say('Start the camera first.');return}
+ let n=3;say('Step out of frame… capturing in <b>'+n+'</b>');const iv=setInterval(()=>{n--;
+  if(n>0)say('Step out of frame… capturing in <b>'+n+'</b>');else{clearInterval(iv);captureBg()}},1000)};
 document.getElementById('flipBtn').onclick=async()=>{facing=facing==='user'?'environment':'user';hasBg=false;if(stream)stream.getTracks().forEach(t=>t.stop());start()};
 out.ondblclick=()=>setMode(mode==='ghost'?'live':'ghost');
 let lastTap=0;out.addEventListener('touchend',()=>{const n=Date.now();if(n-lastTap<350)setMode(mode==='ghost'?'live':'ghost');lastTap=n});
@@ -219,6 +236,34 @@ document.getElementById('recBtn').onclick=function(){
  rec.onstop=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(chunks,{type:'video/webm'}));
   a.download='ghost-mode-proof.webm';a.click();this.textContent='⏺ Record proof';say('Proof clip downloaded ✅ That is exactly what the other side sees.')};
  rec.start();this.textContent='⏹ Stop recording';say('Recording… go Ghost, talk, come back Live, then stop.')};
+
+let peer=null;
+function processedStream(){const cs=out.captureStream(30);
+ (audioDest?audioDest.stream.getAudioTracks():stream.getAudioTracks()).forEach(t=>cs.addTrack(t));return cs}
+function showRemote(call){call.on('stream',rs=>{const r=document.getElementById('remote');
+ r.srcObject=rs;r.style.display='block';say('📞 <b>Connected.</b> They see your Ghost picture. Go invisible on them.')});
+ call.on('close',()=>{document.getElementById('remote').style.display='none';say('Call ended.')})}
+document.getElementById('callBtn').onclick=async function(){
+ if(!stream)await start(); if(!stream)return;
+ if(typeof Peer==='undefined'){say('Call service did not load — check connection and retry.');return}
+ if(peer){say('Your call link: '+location.origin+location.pathname+'?room='+peer.id);return}
+ peer=new Peer();this.textContent='⏳ Creating call…';
+ peer.on('open',async id=>{const link=location.origin+location.pathname+'?room='+id;
+  this.textContent='📞 Call live — link copied';
+  try{await navigator.clipboard.writeText(link)}catch(e){}
+  say('Send this link to whoever you are calling: <b>'+link+'</b> — when they open it, you connect. They see exactly your Ghost picture.')});
+ peer.on('call',call=>{call.answer(processedStream());showRemote(call)});
+ peer.on('error',e=>say('Call error: '+e.type+'. Retry.'))};
+(async()=>{const room=new URLSearchParams(location.search).get('room');if(!room)return;
+ say('You were invited to a Ghost call. Tap <b>Start camera</b>, then you connect automatically.');
+ const iv=setInterval(()=>{if(!stream||typeof Peer==='undefined')return;clearInterval(iv);
+  peer=new Peer();peer.on('open',()=>{const call=peer.call(room,processedStream());showRemote(call);
+   say('📞 Connecting to your Ghost call…')});
+  peer.on('error',e=>say('Call error: '+e.type))},600)})();
+document.getElementById('fsBtn').onclick=()=>{const st=document.querySelector('.stage');
+ if(document.fullscreenElement)document.exitFullscreen();else if(st.requestFullscreen)st.requestFullscreen()};
+document.getElementById('waitBtn').onclick=()=>{location.href='mailto:orbitos887@gmail.com?subject=Ghost%20Mode%20Windows%20beta&body=Put%20me%20on%20the%20Ghost%20Mode%20Windows%20beta%20list.'};
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&stream){e.preventDefault();setMode(mode==='ghost'?'live':'ghost')}});
 // idle screen
 ctx.fillStyle='#0a0f1e';ctx.fillRect(0,0,W,H);ctx.font='150px system-ui';ctx.textAlign='center';ctx.fillText('👻',W/2,430);
 ctx.fillStyle='#fff';ctx.font='bold 42px system-ui';ctx.fillText('GHOST MODE',W/2,540);
