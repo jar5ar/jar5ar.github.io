@@ -1,298 +1,382 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="en">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07090f">
 <title>Ghost Mode — Disguise Studio</title>
-<meta name="description" content="One tap invisible on a video call. Ghost, black, background replace, avatar, instant return.">
-<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#07090f">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#07090f;color:#f4f6ff}
-header{padding:16px 16px 8px;display:flex;justify-content:space-between;align-items:center}
-h1{font-size:26px;margin:0;letter-spacing:.5px}h1 span{color:#8ef5c8}
-.badge{font-size:12px;border:1px solid #2a3350;border-radius:999px;padding:6px 10px;color:#aeb8d8}
-main{max-width:760px;margin:0 auto;padding:8px 14px 28px}
-.stage{position:relative;background:#000;border-radius:20px;overflow:hidden;border:1px solid #232b45;aspect-ratio:3/4;max-height:68vh;margin:0 auto}
-canvas#out{width:100%;height:100%;display:block;object-fit:cover}
-.pill{position:absolute;left:12px;top:12px;background:rgba(0,0,0,.62);padding:8px 12px;border-radius:999px;font-weight:700;font-size:14px}
-.mic{position:absolute;right:12px;top:12px;background:rgba(0,0,0,.62);padding:8px 12px;border-radius:999px;font-size:13px}
-#status{margin:12px 2px;color:#c7cfec;font-size:15px;line-height:1.45;min-height:44px}
-.grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
-button{border:0;border-radius:16px;padding:16px 8px;font-size:16px;font-weight:800;background:#18203a;color:#fff;cursor:pointer}
-button:active{transform:scale(.98)}button.on{background:#19c37d;color:#04120b}
-button.big{width:100%;background:#8ef5c8;color:#04120b;font-size:19px;padding:18px;margin:4px 0 10px}
-button.ghostbtn{background:#eef2ff;color:#0a0f1e}
-.row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
-.small{font-size:13px;color:#93a0c4;line-height:1.5;margin-top:14px}
-video#vid{display:none}
-</style></head><body>
-<header><h1>👻 GHOST <span>MODE</span></h1><div class="badge">v11</div></header>
+body{margin:0;background:#07090f;color:#f4f6ff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{max-width:900px;margin:auto;padding:18px;display:flex;justify-content:space-between;align-items:center}
+h1{margin:0;font-size:25px;letter-spacing:.5px}h1 span{color:#8ef5c8}
+main{max-width:900px;margin:auto;padding:8px 14px 36px}
+.stage{position:relative;background:#000;border:1px solid #26304b;border-radius:20px;overflow:hidden;max-width:520px;margin:auto;aspect-ratio:3/4;max-height:66vh}
+canvas{width:100%;height:100%;display:block}
+.pill{position:absolute;top:12px;left:12px;background:#000b;padding:8px 12px;border-radius:99px;font-size:13px}
+button{border:0;border-radius:14px;padding:14px 10px;font-weight:800;font-size:15px;background:#19223b;color:white;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{width:100%;background:#8ef5c8;color:#07130e;font-size:18px;margin:10px 0}
+button.gold{background:#ffd166;color:#181000}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:10px}
+.grid button.active{background:#19c37d;color:#04120b}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px}
+#status{min-height:42px;color:#c7cfec;line-height:1.45}
+.note{color:#9aa7ca;font-size:13px;line-height:1.55}
+.panel{margin-top:24px;padding:18px;border:1px solid #26304b;border-radius:18px;background:#0b101f}
+video{display:none}
+@media(max-width:420px){.grid{gap:7px}.grid button{font-size:13px;padding:13px 5px}}
+</style>
+</head>
+<body>
+<header><h1>👻 GHOST <span>MODE</span></h1><button id="billingBtn" class="gold">Billing</button></header>
 <main>
-<div class="stage"><canvas id="out" width="720" height="960"></canvas>
-<video id="remote" playsinline autoplay style="display:none;position:absolute;right:12px;bottom:12px;width:34%;border-radius:14px;border:2px solid #8ef5c8;z-index:3"></video>
-<div class="pill" id="modePill">● LIVE</div><div class="mic" id="micPill">🎙 —</div></div>
-<p id="status">Tap Start camera. Then step out of frame, tap <b>Capture empty room</b>, step back in, and tap <b>Ghost</b> — you disappear, the call keeps going.</p>
-<button class="big" id="startBtn">📷 Start camera</button>
-<button class="big" id="installBtn" style="background:#ffd166">📲 Put Ghost Mode on my phone</button>
-<button class="big" id="capBtn" style="background:#8ef5c8">📸 Capture empty room</button>
-<div class="grid">
-<button data-mode="live" class="on">● Live</button>
-<button data-mode="ghost" class="ghostbtn">👻 Ghost</button>
-<button data-mode="black">⬛ Black</button>
-<button data-mode="bg">🏙 Background</button>
-<button data-mode="avatar">🎭 Avatar</button>
-<button data-mode="blur">🌫 Blur me</button>
-</div>
-<p class="small" style="margin:16px 2px 8px"><b style="color:#fff">🎭 Disguise</b> — face-tracked, moves with you</p>
-<div class="grid">
-<button data-dis="none" class="on">None</button>
-<button data-dis="glasses">🕶 Glasses</button>
-<button data-dis="spy">🕵 Spy</button>
-<button data-dis="beard">🧔 Beard</button>
-<button data-dis="wig">💇 Wig</button>
-<button data-dis="older">👴 Older</button>
-<button data-dis="younger">✨ Younger</button>
-<button id="sceneBtn">🏙 Scene: City</button>
-<button id="voiceBtn">🎙 Voice: Normal</button>
-</div>
-<p class="small" style="margin:16px 2px 8px"><b style="color:#fff">📞 Ghost call</b> — they see exactly this picture, disguise and all</p>
-<div class="row" style="margin-top:0">
-<button id="callBtn" style="background:#19c37d;color:#04120b">📞 Call somebody</button>
-<button id="fsBtn">⛶ Full screen</button>
-</div>
-<label class="small" style="display:block;margin-top:12px">Ghost sensitivity <input id="sens" type="range" min="30" max="160" value="70" style="width:55%;vertical-align:middle"></label>
-<div class="row">
-<button id="flipBtn">🔄 Flip camera</button>
-<button id="recBtn">⏺ Record proof</button>
-<button id="shareBtn">🔗 Copy link</button>
-</div>
-<p class="small">Disguises are synthetic and labelled digitally altered — never another real person. This engine goes into the Windows virtual camera for Zoom / Teams / Meet. Double-tap the picture to flip Ghost ⇄ Live instantly. Nothing is uploaded; video stays on this device.</p>
-<section style="margin-top:26px;border:1px solid #232b45;border-radius:20px;padding:20px;background:#0b101f">
-<h2 style="margin:0 0 8px">Ghost Mode for Zoom, Teams & Meet</h2>
-<p class="small" style="margin:0 0 12px">Windows virtual camera is next: pick <b style="color:#fff">Ghost Mode Camera</b> inside any call app, hit one hotkey, vanish. Founding price <b style="color:#8ef5c8">$9/month</b> — free while in beta.</p>
-<button class="big" id="waitBtn">✉ Join the Windows beta list</button>
-<p class="small" style="margin:0">Android/iPhone can't inject a camera into other apps — anyone promising that is lying. Ghost calls above work today; Windows/Mac virtual camera is the universal route.</p>
-</section>
+  <div class="stage"><canvas id="out" width="720" height="960"></canvas><div class="pill" id="modeLabel">● LIVE</div></div>
+  <p id="status">Start your camera. Keep the camera still for the empty-room capture. Ghost mode is a basic frame-difference effect, not studio-quality AI segmentation.</p>
+  <button id="startBtn" class="primary">📷 Start camera</button>
+  <button id="captureBtn" class="primary">📸 Capture empty room</button>
+
+  <div class="grid" id="modes">
+    <button data-mode="live" class="active">● Live</button>
+    <button data-mode="ghost">👻 Ghost</button>
+    <button data-mode="black">⬛ Black</button>
+    <button data-mode="blur">🌫 Blur</button>
+    <button data-mode="bg">🏙 Background</button>
+    <button data-mode="avatar">🎭 Avatar</button>
+  </div>
+
+  <p class="note">Face disguise overlays (Pro)</p>
+  <div class="grid" id="disguises">
+    <button data-dis="none" class="active">None</button>
+    <button data-dis="glasses">🕶 Glasses</button>
+    <button data-dis="spy">🕵 Spy</button>
+    <button data-dis="beard">🧔 Beard</button>
+    <button data-dis="wig">💇 Wig</button>
+    <button data-dis="older">👴 Older</button>
+  </div>
+
+  <div class="row">
+    <button id="recordBtn">⏺ Record clip</button>
+    <button id="flipBtn">🔄 Flip camera</button>
+  </div>
+  <div class="row">
+    <button id="voiceBtn">🎙 Voice: Normal</button>
+    <button id="callBtn">📞 Start browser call</button>
+  </div>
+  <div class="row">
+    <button id="endCallBtn">End call</button>
+    <button id="subscribeBtn" class="gold">Unlock Pro — $9/month</button>
+  </div>
+
+  <p class="note">This is a browser-based camera-effects app. It does not create a Windows virtual camera or inject video into Zoom, Teams, WhatsApp, or other apps. Browser calling is a separate peer-to-peer call feature and requires both people to use this app. The background capture uses simple pixel differences; moving cameras, lighting changes, shadows, and similar-colored clothing can cause errors. No camera upload is performed by the effects renderer; a call transmits your selected audio/video to the other participant.</p>
+
+  <section class="panel">
+    <h2 style="margin:0 0 8px">Ghost Mode Pro</h2>
+    <p class="note">$9/month subscription. Checkout is handled by Stripe. Cancel or update payment details in the billing portal.</p>
+    <button id="panelSubscribe" class="primary">Subscribe securely with Stripe</button>
+    <p id="planStatus" class="note">Checking subscription…</p>
+  </section>
+
+  <video id="camera" playsinline muted autoplay></video>
+  <audio id="remoteAudio" autoplay></audio>
 </main>
-<video id="vid" playsinline muted autoplay></video>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js"></script>
+
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
-const vid=document.getElementById('vid'),out=document.getElementById('out'),ctx=out.getContext('2d');
-const statusEl=document.getElementById('status'),pill=document.getElementById('modePill'),micPill=document.getElementById('micPill');
-let mode='live',stream=null,facing='user',level=0,started=0,rec=null,chunks=[];
-const W=720,H=960,SW=180,SH=240;
-const bgC=document.createElement('canvas');bgC.width=W;bgC.height=H;
-const tmpC=document.createElement('canvas');tmpC.width=W;tmpC.height=H;
-const maskC=document.createElement('canvas');maskC.width=SW;maskC.height=SH;
-const smallC=document.createElement('canvas');smallC.width=SW;smallC.height=SH;
-let bgSmall=null,maskPrev=new Float32Array(SW*SH),hasBg=false,disguise='none',sceneIdx=0,voiceMode=0,landmarks=null,faceMesh=null,meshBusy=false,audioDest=null,voiceNodes=null;
-function say(t){statusEl.innerHTML=t}
-function drawVideo(c,w,h){const vw=vid.videoWidth||720,vh=vid.videoHeight||960,s=Math.max(w/vw,h/vh),dw=vw*s,dh=vh*s;
- c.save();if(facing==='user'){c.translate(w,0);c.scale(-1,1)}c.drawImage(vid,(w-dw)/2,(h-dh)/2,dw,dh);c.restore()}
-async function start(){
- try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1280},height:{ideal:960}},audio:true})}
- catch(e){try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:false})}catch(e2){say('Camera blocked. Allow camera permission, then tap Start again.');return}}
- vid.srcObject=stream;await vid.play();started=Date.now();
- document.getElementById('startBtn').textContent='✅ Camera on';
- try{const ac=new (window.AudioContext||window.webkitAudioContext)(),src=ac.createMediaStreamSource(stream),an=ac.createAnalyser();an.fftSize=512;src.connect(an);
-  audioDest=ac.createMediaStreamDestination();voiceNodes={ac,src};
-  const filt=ac.createBiquadFilter(),gain=ac.createGain();src.connect(filt);filt.connect(gain);gain.connect(audioDest);
-  voiceNodes.filt=filt;voiceNodes.gain=gain;applyVoice();
-  const buf=new Uint8Array(an.frequencyBinCount);(function meter(){an.getByteTimeDomainData(buf);let s=0;for(const v of buf)s+=(v-128)*(v-128);level=Math.min(1,Math.sqrt(s/buf.length)/28);micPill.textContent='🎙 '+Math.round(level*100)+'%';requestAnimationFrame(meter)})()}catch(e){}
- say('Camera live. Step out of frame, tap <b>Capture empty room</b>, step back, tap <b>👻 Ghost</b>.');
- requestAnimationFrame(frame);
-}
-function captureBg(){if(!stream){say('Start the camera first.');return}
- drawVideo(bgC.getContext('2d'),W,H);
- const sc=smallC.getContext('2d',{willReadFrequently:true});drawVideo(sc,SW,SH);
- bgSmall=sc.getImageData(0,0,SW,SH).data.slice();hasBg=true;maskPrev.fill(0);
- say('Room captured. Step back in — you are now <b>invisible</b>. Tap Live to come back.');setMode('ghost')}
-function computeMask(){
- const sc=smallC.getContext('2d',{willReadFrequently:true});drawVideo(sc,SW,SH);
- const cur=sc.getImageData(0,0,SW,SH).data,img=sc.createImageData(SW,SH);
- for(let i=0,p=0;i<cur.length;i+=4,p++){
-  const d=Math.abs(cur[i]-bgSmall[i])+Math.abs(cur[i+1]-bgSmall[i+1])+Math.abs(cur[i+2]-bgSmall[i+2]);
-  let m=d>(+document.getElementById("sens").value)?1:0; m=maskPrev[p]*0.55+m*0.45; maskPrev[p]=m;
-  img.data[i]=255;img.data[i+1]=255;img.data[i+2]=255;img.data[i+3]=m*255;}
- maskC.getContext('2d').putImageData(img,0,0);
-}
-function masked(drawFn){const t=tmpC.getContext('2d');t.clearRect(0,0,W,H);drawFn(t);
- t.globalCompositeOperation='destination-in';t.filter='blur(6px)';t.drawImage(maskC,0,0,W,H);
- t.filter='none';t.globalCompositeOperation='source-over';ctx.drawImage(tmpC,0,0)}
-function scene(){if(sceneIdx===1){const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#7ec8e3');g.addColorStop(.55,'#cfeef7');g.addColorStop(.56,'#2e8fb8');g.addColorStop(.78,'#f2d492');g.addColorStop(1,'#e8c476');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff3b0';ctx.beginPath();ctx.arc(590,140,58,0,7);ctx.fill();return}
- if(sceneIdx===2){ctx.fillStyle='#05060f';ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff';for(let i=0;i<160;i++){ctx.globalAlpha=.3+((i*53)%70)/100;ctx.fillRect((i*89)%W,(i*197)%H,3,3)}ctx.globalAlpha=1;const g=ctx.createRadialGradient(540,760,40,540,760,340);g.addColorStop(0,'#7aa2ff');g.addColorStop(1,'rgba(40,60,160,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(540,760,340,0,7);ctx.fill();return}
- if(sceneIdx===3){ctx.fillStyle='#dfe6ef';ctx.fillRect(0,0,W,H);ctx.fillStyle='#b9c6d8';ctx.fillRect(0,H-260,W,260);ctx.fillStyle='#8fb7d9';ctx.fillRect(70,90,250,330);ctx.fillRect(400,90,250,330);ctx.fillStyle='#5b7a99';for(let i=0;i<4;i++){ctx.fillRect(70,90+i*84,250,8);ctx.fillRect(400,90+i*84,250,8)}ctx.fillStyle='#3d5a76';ctx.font='bold 34px system-ui';ctx.textAlign='center';ctx.fillText('OFFICE',W/2,70);return}
- const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#1b2a52');g.addColorStop(.6,'#3a2a63');g.addColorStop(1,'#0c1226');
- ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.fillStyle='rgba(255,255,255,.85)';
- for(let i=0;i<70;i++){ctx.globalAlpha=.25+((i*37)%70)/100;ctx.fillRect((i*97)%W,(i*173)%(H*.55),3,3)}ctx.globalAlpha=1;
- ctx.fillStyle='#0a0f22';const hs=[300,430,250,520,360,470,290];
- hs.forEach((h,i)=>{ctx.fillRect(i*108,H-h,96,h);ctx.fillStyle='#ffd97a';
-  for(let y=0;y<h-40;y+=42)for(let x=12;x<84;x+=26)if((x+y+i)%3)ctx.fillRect(i*108+x,H-h+y+16,12,16);ctx.fillStyle='#0a0f22'});
- ctx.fillStyle='#f5f7ff';ctx.beginPath();ctx.arc(600,130,46,0,7);ctx.fill()}
-function avatar(t){scene();const bob=Math.sin(t/420)*14,cx=W/2,cy=430+bob;
- ctx.fillStyle='rgba(240,248,255,.96)';ctx.beginPath();
- ctx.arc(cx,cy-90,150,Math.PI,0);ctx.lineTo(cx+150,cy+230);
- for(let i=0;i<5;i++)ctx.quadraticCurveTo(cx+120-i*60,cy+180+((i%2)?40:-10),cx+90-i*60,cy+230);
- ctx.closePath();ctx.fill();
- const blink=(t%3400)<130;ctx.fillStyle='#10162e';
- if(blink){ctx.fillRect(cx-82,cy-112,54,8);ctx.fillRect(cx+28,cy-112,54,8)}
- else{ctx.beginPath();ctx.arc(cx-55,cy-105,17,0,7);ctx.arc(cx+55,cy-105,17,0,7);ctx.fill()}
- ctx.beginPath();ctx.ellipse(cx,cy-28,26,10+level*46,0,0,7);ctx.fill();
- ctx.fillStyle='rgba(255,150,180,.55)';ctx.beginPath();ctx.arc(cx-105,cy-45,24,0,7);ctx.arc(cx+105,cy-45,24,0,7);ctx.fill();
- ctx.fillStyle='#fff';ctx.font='bold 34px system-ui';ctx.textAlign='center';ctx.fillText('GHOST MODE',cx,H-70)}
+(() => {
+  const $ = id => document.getElementById(id);
+  const video = $("camera");
+  const canvas = $("out");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  const W = canvas.width, H = canvas.height;
+  const SW = 180, SH = 240;
+  const sample = document.createElement("canvas");
+  sample.width = SW; sample.height = SH;
+  const sampleCtx = sample.getContext("2d", { willReadFrequently: true });
 
-function mapPt(lm){const vw=vid.videoWidth||720,vh=vid.videoHeight||960,s=Math.max(W/vw,H/vh),dw=vw*s,dh=vh*s;
- let x=(W-dw)/2+lm.x*dw,y=(H-dh)/2+lm.y*dh; if(facing==='user')x=W-x; return{x,y}}
-function initMesh(){if(faceMesh||typeof FaceMesh==='undefined')return;
- faceMesh=new FaceMesh({locateFile:f=>'https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/'+f});
- faceMesh.setOptions({maxNumFaces:1,refineLandmarks:true,minDetectionConfidence:.5,minTrackingConfidence:.5});
- faceMesh.onResults(r=>{landmarks=(r.multiFaceLandmarks&&r.multiFaceLandmarks[0])||null;meshBusy=false})}
-async function pumpMesh(){if(!faceMesh||meshBusy||disguise==='none'||!stream)return;meshBusy=true;
- try{await faceMesh.send({image:vid})}catch(e){meshBusy=false}}
-function drawDisguise(){if(disguise==='none'||!landmarks)return;
- const L=i=>mapPt(landmarks[i]),le=L(33),re=L(263),nose=L(1),top=L(10),chin=L(152),lc=L(234),rc=L(454),mouth=L(13);
- const fw=Math.abs(rc.x-lc.x),cx=(lc.x+rc.x)/2;let ang=Math.atan2(re.y-le.y,re.x-le.x);if(ang>Math.PI/2)ang-=Math.PI;if(ang<-Math.PI/2)ang+=Math.PI;
- ctx.save();ctx.translate(cx,(top.y+chin.y)/2);ctx.rotate(ang);ctx.translate(-cx,-(top.y+chin.y)/2);
- const glasses=()=>{ctx.strokeStyle='#0b0b12';ctx.lineWidth=Math.max(7,fw*.035);ctx.fillStyle='rgba(10,12,24,.88)';
-  [le,re].forEach(e=>{ctx.beginPath();ctx.roundRect(e.x-fw*.21,e.y-fw*.13,fw*.42,fw*.27,fw*.08);ctx.fill();ctx.stroke()});
-  ctx.beginPath();ctx.moveTo(le.x+fw*.2,le.y-fw*.04);ctx.lineTo(re.x-fw*.2,re.y-fw*.04);ctx.stroke()};
- const hat=(col)=>{ctx.fillStyle=col;ctx.beginPath();ctx.ellipse(cx,top.y+fw*.06,fw*.72,fw*.16,0,0,7);ctx.fill();
-  ctx.beginPath();ctx.roundRect(cx-fw*.46,top.y-fw*.52,fw*.92,fw*.6,fw*.12);ctx.fill();
-  ctx.fillStyle='#8ef5c8';ctx.fillRect(cx-fw*.46,top.y-fw*.08,fw*.92,fw*.1)};
- const beard=(col)=>{ctx.fillStyle=col;ctx.beginPath();
-  ctx.ellipse(cx,(mouth.y+chin.y)/2+fw*.08,fw*.42,(chin.y-mouth.y)*.85+fw*.12,0,0,Math.PI);ctx.fill();
-  ctx.beginPath();ctx.ellipse(cx,mouth.y-fw*.02,fw*.3,fw*.09,0,0,7);ctx.fill()};
- const wig=(col)=>{ctx.fillStyle=col;ctx.beginPath();
-  ctx.ellipse(cx,top.y+fw*.22,fw*.6,fw*.5,0,Math.PI,0);
-  ctx.quadraticCurveTo(cx+fw*.62,top.y+fw*.75,cx+fw*.5,chin.y+fw*.15);
-  ctx.quadraticCurveTo(cx+fw*.42,top.y+fw*.45,cx+fw*.44,top.y+fw*.28);
-  ctx.quadraticCurveTo(cx,top.y-fw*.02,cx-fw*.44,top.y+fw*.28);
-  ctx.quadraticCurveTo(cx-fw*.42,top.y+fw*.45,cx-fw*.5,chin.y+fw*.15);
-  ctx.quadraticCurveTo(cx-fw*.62,top.y+fw*.75,cx-fw*.6,top.y+fw*.22);ctx.closePath();ctx.fill();
-  ctx.strokeStyle='rgba(255,255,255,.18)';ctx.lineWidth=3;
-  for(let i=-3;i<=3;i++){ctx.beginPath();ctx.moveTo(cx+i*fw*.13,top.y-fw*.18);
-   ctx.quadraticCurveTo(cx+i*fw*.2,top.y+fw*.25,cx+i*fw*.16,top.y+fw*.6);ctx.stroke()}};
- if(disguise==='glasses')glasses();
- if(disguise==='spy'){hat('#151a2c');glasses();beard('#20242e')}
- if(disguise==='beard')beard('#3a2a1c');
- if(disguise==='wig'){wig('#3a2417');glasses()}
- if(disguise==='older'){wig('#cfd3d8');beard('#cfd3d8');
-  ctx.strokeStyle='rgba(90,70,60,.65)';ctx.lineWidth=3;
-  for(let i=0;i<3;i++){ctx.beginPath();ctx.moveTo(cx-fw*.3,top.y+fw*(.34+i*.11));ctx.quadraticCurveTo(cx,top.y+fw*(.4+i*.11),cx+fw*.3,top.y+fw*(.34+i*.11));ctx.stroke()}}
- if(disguise==='younger'){ctx.save();ctx.beginPath();ctx.ellipse(cx,(top.y+chin.y)/2,fw*.52,(chin.y-top.y)*.55,0,0,7);ctx.clip();
-  ctx.filter='blur(7px) brightness(1.12) saturate(1.15)';drawVideo(ctx,W,H);ctx.filter='none';ctx.restore();
-  ctx.fillStyle='rgba(255,140,170,.35)';[lc,rc].forEach(c=>{ctx.beginPath();ctx.arc(c.x+(cx-c.x)*.35,mouth.y-fw*.16,fw*.13,0,7);ctx.fill()})}
- ctx.restore();
- ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(0,H-46,W,46);ctx.fillStyle='#fff';
- ctx.font='bold 24px system-ui';ctx.textAlign='center';ctx.fillText('digitally altered',W/2,H-15)}
-function frame(t){if(!stream)return;
- if(mode==='live')drawVideo(ctx,W,H);
- else if(mode==='black'){ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);ctx.fillStyle='#8ef5c8';ctx.font='bold 44px system-ui';ctx.textAlign='center';
-  ctx.fillText('👻 GHOST MODE',W/2,H/2-10);ctx.fillStyle='#aeb8d8';ctx.font='28px system-ui';ctx.fillText('camera private — call continues',W/2,H/2+44)}
- else if(mode==='avatar')avatar(t);
- else if(!hasBg){drawVideo(ctx,W,H);ctx.fillStyle='rgba(0,0,0,.66)';ctx.fillRect(40,H/2-90,W-80,180);
-  ctx.fillStyle='#fff';ctx.font='bold 34px system-ui';ctx.textAlign='center';
-  ctx.fillText('Step out of frame,',W/2,H/2-24);ctx.fillText('tap Capture empty room',W/2,H/2+30)}
- else{computeMask();
-  if(mode==='ghost'){drawVideo(ctx,W,H);masked(c=>c.drawImage(bgC,0,0))}
-  else if(mode==='bg'){scene();masked(c=>drawVideo(c,W,H))}
-  else if(mode==='blur'){drawVideo(ctx,W,H);masked(c=>{c.filter='blur(22px) saturate(1.2)';drawVideo(c,W,H);c.filter='none'})}}
- if(mode!=='black'&&mode!=='avatar'){pumpMesh();drawDisguise()}
- requestAnimationFrame(frame)}
-const names={live:'● LIVE',ghost:'👻 GHOST — invisible',black:'⬛ BLACK — private',bg:'🏙 BACKGROUND',avatar:'🎭 AVATAR',blur:'🌫 BLURRED'};
-function setMode(m){mode=m;pill.textContent=names[m];
- document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));
- if(m==='ghost')say(hasBg?'👻 <b>Ghost on.</b> You are invisible — your voice and the call keep going. Tap Live to come back instantly.':'Step out, tap <b>Capture empty room</b> first, then Ghost.');
- if(m==='live')say('● Back live, instantly. That is the whole point.');
- if(m==='black')say('⬛ Black privacy screen. Call continues, nobody sees your room.');
- if(m==='avatar')say('🎭 Avatar on — talk, its mouth moves with your voice.');
- if(m==='bg')say(hasBg?'🏙 Background replaced. You stay, your room goes.':'Capture the empty room first so I know what to replace.');
- if(m==='blur')say(hasBg?'🌫 You are blurred, room stays sharp.':'Capture the empty room first.')}
-document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(mode===b.dataset.mode&&mode!=='live'?'live':b.dataset.mode));
-document.getElementById('startBtn').onclick=start;
-document.getElementById('capBtn').onclick=function(){if(!stream){say('Start the camera first.');return}
- window.scrollTo({top:0,behavior:'smooth'});let n=3;say('Step out of frame… capturing in <b>'+n+'</b>');const iv=setInterval(()=>{n--;
-  if(n>0)say('Step out of frame… capturing in <b>'+n+'</b>');else{clearInterval(iv);captureBg()}},1000)};
-document.getElementById('flipBtn').onclick=async()=>{facing=facing==='user'?'environment':'user';hasBg=false;if(stream)stream.getTracks().forEach(t=>t.stop());start()};
-out.ondblclick=()=>setMode(mode==='ghost'?'live':'ghost');
-let lastTap=0;document.querySelector('.stage').addEventListener('touchend',e=>{const n=Date.now();if(n-lastTap<400){setMode(mode==='live'?'ghost':'live');e.preventDefault()}lastTap=n});
-function applyVoice(){if(!voiceNodes||!voiceNodes.filt)return;const f=voiceNodes.filt;
- f.type='allpass';f.frequency.value=1000;
- if(voiceMode===1){f.type='lowpass';f.frequency.value=650}
- if(voiceMode===2){f.type='highpass';f.frequency.value=900}
- if(voiceMode===3){f.type='bandpass';f.frequency.value=1100;f.Q.value=6}}
-const voiceNames=['Normal','Deep','Bright','Robot'];
-document.getElementById('voiceBtn').onclick=function(){voiceMode=(voiceMode+1)%4;applyVoice();
- this.textContent='🎙 Voice: '+voiceNames[voiceMode];
- say('Voice effect: <b>'+voiceNames[voiceMode]+'</b>. It is baked into Record proof clips — use headphones so it does not feed back.')};
-const sceneNames=['City','Beach','Space','Office'];
-document.getElementById('sceneBtn').onclick=function(){sceneIdx=(sceneIdx+1)%4;
- this.textContent='🏙 Scene: '+sceneNames[sceneIdx];if(mode!=='bg')setMode('bg');
- say('Environment: <b>'+sceneNames[sceneIdx]+'</b>. Capture empty room first if your room is still showing.')};
-document.querySelectorAll('[data-dis]').forEach(b=>b.onclick=()=>{
- disguise=(disguise===b.dataset.dis&&disguise!=='none')?'none':b.dataset.dis;initMesh();if(disguise!=='none'&&mode!=='live'&&mode!=='bg')setMode('live');
- document.querySelectorAll('[data-dis]').forEach(x=>x.classList.toggle('on',x.dataset.dis===disguise));
- say(disguise==='none'?'Disguise off — that is really you.':
-  '🎭 <b>'+b.textContent.trim()+'</b> on. It tracks your face — turn your head, talk, move. Labelled digitally altered, never somebody else.')});
-document.getElementById('shareBtn').onclick=async()=>{const u=location.href;
- try{await navigator.clipboard.writeText(u);say('Link copied: '+u)}catch(e){say(u)}};
-document.getElementById('recBtn').onclick=function(){
- if(rec&&rec.state==='recording'){rec.stop();return}
- if(!stream){say('Start the camera first.');return}
- const cs=out.captureStream(30);(audioDest?audioDest.stream.getAudioTracks():stream.getAudioTracks()).forEach(t=>cs.addTrack(t));
- chunks=[];rec=new MediaRecorder(cs);rec.ondataavailable=e=>chunks.push(e.data);
- rec.onstop=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(chunks,{type:'video/webm'}));
-  a.download='ghost-mode-proof.webm';a.click();this.textContent='⏺ Record proof';say('Proof clip downloaded ✅ That is exactly what the other side sees.')};
- rec.start();this.textContent='⏹ Stop recording';say('Recording… go Ghost, talk, come back Live, then stop.')};
+  let stream = null, mode = "live", facing = "user", emptyRoom = null;
+  let disguise = "none", isPro = false, recorder = null, chunks = [];
+  let animation = 0, peer = null, activeCall = null, voiceMode = 0;
+  let audioContext = null, audioDestination = null, voiceFilter = null, voiceGain = null;
+  let remoteStream = null;
 
-let peer=null;
-function processedStream(){const cs=out.captureStream(30);
- (audioDest?audioDest.stream.getAudioTracks():stream.getAudioTracks()).forEach(t=>cs.addTrack(t));return cs}
-function showRemote(call){call.on('stream',rs=>{const r=document.getElementById('remote');
- r.srcObject=rs;r.style.display='block';say('📞 <b>Connected.</b> They see your Ghost picture. Go invisible on them.')});
- call.on('close',()=>{document.getElementById('remote').style.display='none';say('Call ended.')})}
-document.getElementById('callBtn').onclick=async function(){
- if(!stream)await start(); if(!stream)return;
- if(typeof Peer==='undefined'){say('Call service did not load — check connection and retry.');return}
- if(peer){say('Your call link: '+location.origin+location.pathname+'?room='+peer.id);return}
- peer=new Peer();this.textContent='⏳ Creating call…';
- peer.on('open',async id=>{const link=location.origin+location.pathname+'?room='+id;
-  this.textContent='📞 Call live — link copied';
-  try{await navigator.clipboard.writeText(link)}catch(e){}
-  say('Send this link to whoever you are calling: <b>'+link+'</b> — when they open it, you connect. They see exactly your Ghost picture.')});
- peer.on('call',call=>{call.answer(processedStream());showRemote(call)});
- peer.on('error',e=>say('Call error: '+e.type+'. Retry.'))};
-(async()=>{const room=new URLSearchParams(location.search).get('room');if(!room)return;
- say('You were invited to a Ghost call. Tap <b>Start camera</b>, then you connect automatically.');
- const iv=setInterval(()=>{if(!stream||typeof Peer==='undefined')return;clearInterval(iv);
-  peer=new Peer();peer.on('open',()=>{const call=peer.call(room,processedStream());showRemote(call);
-   say('📞 Connecting to your Ghost call…')});
-  peer.on('error',e=>say('Call error: '+e.type))},600)})();
-document.getElementById('fsBtn').onclick=()=>{const st=document.querySelector('.stage');
- if(document.fullscreenElement)document.exitFullscreen();else if(st.requestFullscreen)st.requestFullscreen()};
-document.getElementById('waitBtn').onclick=()=>{location.href='mailto:orbitos887@gmail.com?subject=Ghost%20Mode%20Windows%20beta&body=Put%20me%20on%20the%20Ghost%20Mode%20Windows%20beta%20list.'};
-document.addEventListener('keydown',e=>{if(e.code==='Space'&&stream){e.preventDefault();setMode(mode==='ghost'?'live':'ghost')}});
+  function say(message) { $("status").textContent = message; }
+  function drawCover(source, target, width, height) {
+    const sw = source.videoWidth || source.width;
+    const sh = source.videoHeight || source.height;
+    if (!sw || !sh) return;
+    const scale = Math.max(width / sw, height / sh);
+    const dw = sw * scale, dh = sh * scale;
+    target.save();
+    if (facing === "user") { target.translate(width, 0); target.scale(-1, 1); }
+    target.drawImage(source, (width - dw) / 2, (height - dh) / 2, dw, dh);
+    target.restore();
+  }
+  function setMode(next) {
+    if (["ghost", "blur", "bg", "avatar"].includes(next) && !isPro) {
+      say("That effect is part of Ghost Mode Pro. Subscribe to unlock it.");
+      return;
+    }
+    if (next === "ghost" && !emptyRoom) {
+      say("Capture an empty room first, with the camera held still.");
+      return;
+    }
+    mode = next;
+    $("modeLabel").textContent = "● " + next.toUpperCase();
+    document.querySelectorAll("[data-mode]").forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
+  }
+  function drawGhost() {
+    drawCover(video, sampleCtx, SW, SH);
+    const current = sampleCtx.getImageData(0, 0, SW, SH);
+    const output = ctx.createImageData(W, H);
+    const small = document.createElement("canvas");
+    // Draw the captured room as the full-resolution background.
+    ctx.drawImage(emptyRoom.canvas, 0, 0, W, H);
+    const room = emptyRoom.data;
+    const src = current.data;
+    const full = ctx.getImageData(0, 0, W, H);
+    const dest = full.data;
+    const threshold = 75;
+    for (let y = 0; y < H; y++) {
+      const sy = Math.floor(y * SH / H);
+      for (let x = 0; x < W; x++) {
+        const sx = Math.floor(x * SW / W);
+        const si = (sy * SW + sx) * 4;
+        const fi = (y * W + x) * 4;
+        const diff = Math.abs(src[si] - room[si]) +
+                     Math.abs(src[si + 1] - room[si + 1]) +
+                     Math.abs(src[si + 2] - room[si + 2]);
+        if (diff > threshold) {
+          dest[fi] = src[si]; dest[fi + 1] = src[si + 1]; dest[fi + 2] = src[si + 2]; dest[fi + 3] = 255;
+        }
+      }
+    }
+    ctx.putImageData(full, 0, 0);
+  }
+  function drawDisguise() {
+    if (disguise === "none") return;
+    // These are simple decorative overlays, not biometric face tracking.
+    const x = W * 0.5, y = H * 0.37, fw = W * 0.30;
+    ctx.save();
+    ctx.lineWidth = 8;
+    if (["glasses", "spy", "older"].includes(disguise)) {
+      ctx.fillStyle = "rgba(8,12,25,.9)";
+      ctx.strokeStyle = "#101522";
+      for (const cx of [x - fw * .55, x + fw * .55]) {
+        ctx.beginPath(); ctx.roundRect(cx - fw * .42, y - 18, fw * .82, 58, 18); ctx.fill(); ctx.stroke();
+      }
+      ctx.beginPath(); ctx.moveTo(x - fw * .14, y + 5); ctx.lineTo(x + fw * .14, y + 5); ctx.stroke();
+    }
+    if (["beard", "spy"].includes(disguise)) {
+      ctx.fillStyle = "#30251e";
+      ctx.beginPath(); ctx.moveTo(x - fw * .55, y + 150); ctx.quadraticCurveTo(x, y + 290, x + fw * .55, y + 150);
+      ctx.quadraticCurveTo(x, y + 190, x - fw * .55, y + 150); ctx.fill();
+    }
+    if (disguise === "wig") {
+      ctx.fillStyle = "#382318"; ctx.beginPath(); ctx.ellipse(x, y - 95, fw * .9, 90, 0, Math.PI, 0); ctx.fill();
+    }
+    if (disguise === "older") {
+      ctx.strokeStyle = "rgba(230,220,205,.8)"; ctx.lineWidth = 3;
+      for (let i = 0; i < 4; i++) {
+        ctx.beginPath(); ctx.moveTo(x - 100, y + 75 + i * 13); ctx.quadraticCurveTo(x, y + 65 + i * 13, x + 100, y + 75 + i * 13); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+  function render() {
+    if (!stream || video.readyState < 2) { animation = requestAnimationFrame(render); return; }
+    ctx.clearRect(0, 0, W, H);
+    if (mode === "black") {
+      ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+    } else if (mode === "ghost" && emptyRoom) {
+      drawGhost();
+    } else if (mode === "blur") {
+      ctx.save(); ctx.filter = "blur(18px)"; drawCover(video, ctx, W, H); ctx.restore();
+    } else if (mode === "bg") {
+      ctx.fillStyle = ["#14213d", "#0d4a55", "#28134e"][Math.floor(Date.now()/5000)%3];
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = "rgba(255,255,255,.12)";
+      for (let i=0;i<12;i++) { ctx.fillRect(i*75, H*.2+(i%3)*80, 48, H*.8); }
+      ctx.save(); ctx.beginPath(); ctx.ellipse(W/2,H*.45,W*.28,H*.38,0,0,Math.PI*2); ctx.clip();
+      drawCover(video, ctx, W, H); ctx.restore();
+    } else if (mode === "avatar") {
+      ctx.fillStyle = "#17213d"; ctx.fillRect(0,0,W,H);
+      ctx.save(); ctx.filter = "saturate(.4) contrast(1.2)"; drawCover(video,ctx,W,H); ctx.restore();
+      ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.fillRect(0,0,W,H);
+      ctx.fillStyle = "#8ef5c8"; ctx.font = "bold 26px system-ui"; ctx.textAlign="center";
+      ctx.fillText("DIGITALLY ALTERED",W/2,H-35);
+    } else {
+      drawCover(video, ctx, W, H);
+    }
+    if (mode !== "black") drawDisguise();
+    animation = requestAnimationFrame(render);
+  }
+  async function startCamera() {
+    try {
+      if (stream) stream.getTracks().forEach(t => t.stop());
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 960 } },
+        audio: true
+      });
+      video.srcObject = stream;
+      await video.play();
+      setupAudio();
+      $("startBtn").textContent = "✅ Camera on";
+      if (animation) cancelAnimationFrame(animation);
+      animation = requestAnimationFrame(render);
+      say("Camera started. Capture an empty room before selecting Ghost.");
+    } catch (err) {
+      say("Camera/microphone access failed. Use HTTPS or localhost and allow camera permission.");
+    }
+  }
+  function captureEmptyRoom() {
+    if (!stream || video.readyState < 2) return say("Start the camera first.");
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    drawCover(video, c.getContext("2d"), W, H);
+    const s = document.createElement("canvas"); s.width = SW; s.height = SH;
+    drawCover(video, s.getContext("2d"), SW, SH);
+    emptyRoom = { canvas: c, data: s.getContext("2d").getImageData(0,0,SW,SH).data };
+    setMode("ghost");
+    say("Empty-room reference captured. This basic difference mask may leave shadows or background artifacts.");
+  }
+  function setupAudio() {
+    try {
+      audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      const source = audioContext.createMediaStreamSource(stream);
+      voiceFilter = audioContext.createBiquadFilter();
+      voiceGain = audioContext.createGain();
+      audioDestination = audioContext.createMediaStreamDestination();
+      source.connect(voiceFilter); voiceFilter.connect(voiceGain); voiceGain.connect(audioDestination);
+      applyVoice();
+    } catch (e) { audioDestination = null; }
+  }
+  function applyVoice() {
+    if (!voiceFilter || !voiceGain) return;
+    const presets = [
+      {type:"allpass",frequency:1000,q:0.7,gain:1},
+      {type:"lowshelf",frequency:220,q:0.7,gain:7},
+      {type:"highshelf",frequency:2200,q:0.7,gain:5},
+      {type:"bandpass",frequency:1100,q:6,gain:1}
+    ];
+    const p = presets[voiceMode];
+    voiceFilter.type = p.type; voiceFilter.frequency.value = p.frequency;
+    voiceFilter.Q.value = p.q; voiceGain.gain.value = p.gain;
+    $("voiceBtn").textContent = "🎙 Voice: " + ["Normal","Deep","Bright","Robot"][voiceMode];
+  }
+  async function subscribe() {
+    try {
+      const response = await fetch("/api/create-checkout-session", {method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Checkout unavailable");
+      location.href = data.url;
+    } catch (e) { say(e.message); }
+  }
+  async function loadAccess() {
+    try {
+      const r = await fetch("/api/access"); const data = await r.json();
+      isPro = !!data.pro;
+      $("planStatus").textContent = isPro ? "Pro is active (" + data.status + ")." : "Plan: Free. Subscribe to unlock Pro effects.";
+      $("subscribeBtn").textContent = isPro ? "Pro active" : "Unlock Pro — $9/month";
+      document.querySelectorAll("[data-dis]").forEach(b => { if (b.dataset.dis !== "none") b.disabled = !isPro; });
+    } catch { $("planStatus").textContent = "Subscription status could not be checked."; }
+  }
+  async function openPortal() {
+    try {
+      const r = await fetch("/api/customer-portal",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+      const data = await r.json(); if (!r.ok) throw new Error(data.error || "Billing portal unavailable");
+      location.href = data.url;
+    } catch(e) { say(e.message); }
+  }
+  function toggleRecord() {
+    if (!stream) return say("Start the camera first.");
+    if (recorder && recorder.state === "recording") { recorder.stop(); return; }
+    const videoStream = canvas.captureStream(30);
+    const audioTracks = audioDestination ? audioDestination.stream.getAudioTracks() : stream.getAudioTracks();
+    audioTracks.forEach(t => videoStream.addTrack(t));
+    chunks = [];
+    try { recorder = new MediaRecorder(videoStream); }
+    catch { return say("This browser does not support recording in this format."); }
+    recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+    recorder.onstop = () => {
+      const blob = new Blob(chunks,{type:recorder.mimeType || "video/webm"});
+      const url = URL.createObjectURL(blob), a = document.createElement("a");
+      a.href=url; a.download="ghost-mode-clip.webm"; a.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+      $("recordBtn").textContent = "⏺ Record clip";
+      say("Processed clip saved to your device.");
+    };
+    recorder.start(); $("recordBtn").textContent = "⏹ Stop recording";
+  }
+  async function startCall() {
+    if (!stream) return say("Start the camera and microphone first.");
+    if (!window.Peer) return say("Call library did not load. Check your internet connection.");
+    if (!peer) {
+      peer = new Peer();
+      peer.on("open", id => {
+        const remoteId = prompt("Share your call ID with the other person, or enter their call ID:");
+        if (remoteId && remoteId !== id) {
+          const call = peer.call(remoteId, buildCallStream());
+          if (call) attachCall(call);
+        } else {
+          say("Your call ID is " + id + ". Share it with the other person; they can call you from this same app.");
+        }
+      });
+      peer.on("call", call => {
+        if (confirm("Accept incoming Ghost Mode call?")) call.answer(buildCallStream());
+        else call.close();
+        attachCall(call);
+      });
+      peer.on("error", err => say("Call error: " + err.type));
+    } else {
+      say("Your call ID is " + peer.id + ". Share it with the other person.");
+    }
+  }
+  function buildCallStream() {
+    const videoStream = canvas.captureStream(24);
+    const audioTracks = audioDestination ? audioDestination.stream.getAudioTracks() : stream.getAudioTracks();
+    audioTracks.forEach(t => videoStream.addTrack(t));
+    return videoStream;
+  }
+  function attachCall(call) {
+    activeCall = call;
+    call.on("stream", remote => {
+      remoteStream = remote;
+      $("remoteAudio").srcObject = remote;
+      // Peer audio is played; remote video is intentionally not composited into local preview.
+      say("Browser call connected. Your processed camera feed is being sent.");
+    });
+    call.on("close", () => { activeCall = null; $("remoteAudio").srcObject = null; say("Call ended."); });
+    call.on("error", () => say("Call connection failed."));
+  }
+  function endCall() {
+    if (activeCall) activeCall.close();
+    if (peer) { peer.destroy(); peer = null; }
+    activeCall = null; $("remoteAudio").srcObject = null;
+    say("Call ended.");
+  }
 
-let deferredInstall=null;
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e});
-document.getElementById('installBtn').onclick=async()=>{
- if(deferredInstall){deferredInstall.prompt();const r=await deferredInstall.userChoice;
-  say(r.outcome==='accepted'?'✅ Installed. Ghost Mode is now an app on your home screen.':'Tap the button again any time to install.');
-  deferredInstall=null;return}
- say('To put it on your phone: tap the <b>⋮ menu</b> at the top of Chrome, then <b>Add to Home screen</b> / <b>Install app</b>. It becomes a real app icon — no app store needed.')};
-
-const FRIEND_HASHES=['7ef68b76df1be664908077f6d1f6ff24af2f0ef7acbfa44c05b1fc457d2c8046', '16531f9b7bdb0ced710bec6570c4d25217d5530b177a92fe53cde63e8c8b0142'];
-async function checkFriend(code){if(!code)return false;
- const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(code.trim().toUpperCase()));
- const hex=[...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('');
- if(FRIEND_HASHES.includes(hex)){localStorage.setItem('ghost-friend','1');
-  document.querySelector('.badge').textContent='⭐ FRIEND — FREE FOREVER';
-  say('⭐ <b>Magic code accepted.</b> Ghost Mode is free for you — Jared sent you in.');return true}return false}
-(async()=>{const q=new URLSearchParams(location.search);
- if(localStorage.getItem('ghost-friend'))document.querySelector('.badge').textContent='⭐ FRIEND — FREE FOREVER';
- if(q.get('code'))await checkFriend(q.get('code'))})();
-// idle screen
-ctx.fillStyle='#0a0f1e';ctx.fillRect(0,0,W,H);ctx.font='150px system-ui';ctx.textAlign='center';ctx.fillText('👻',W/2,430);
-ctx.fillStyle='#fff';ctx.font='bold 42px system-ui';ctx.fillText('GHOST MODE',W/2,540);
-ctx.fillStyle='#aeb8d8';ctx.font='28px system-ui';ctx.fillText('tap Start camera',W/2,600);
-</script></body></html>
+  $("startBtn").addEventListener("click", startCamera);
+  $("captureBtn").addEventListener("click", captureEmptyRoom);
+  document.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
+  document.querySelectorAll("[data-dis]").forEach(b => b.addEventListener("click", () => {
+    if (b.dataset.dis !== "none" && !isPro) return say("Subscribe to Ghost Mode Pro to unlock disguises.");
+    disguise = b.dataset.dis;
+    document.querySelectorAll("[data-dis]").forEach(x => x.classList.toggle("active", x.dataset.dis === disguise));
+    say(disguise === "none" ? "Disguise overlay off." : "Decorative disguise overlay selected. It is not face-tracked.");
+  }));
+  $("flipBtn").addEventListener("click", async () => { facing = facing === "user" ? "environment" : "user"; if (stream) await startCamera(); });
+  $("recordBtn").addEventListener("click", toggleRecord);
+  $("voiceBtn").addEventListener("click", () => {
+    if (!isPro) return say("Voice effects are part of Ghost Mode Pro.");
+    voiceMode = (voiceMode + 1) % 4; applyVoice();
+  });
+  $("callBtn").addEventListener("click", startCall);
+  $("endCallBtn").addEventListener("click", endCall);
+  $("subscribeBtn").addEventListener("click", subscribe);
+  $("panelSubscribe").addEventListener("click", subscribe);
+  $("billingBtn").addEventListener("click", openPortal);
+  loadAccess();
+})();
+</script>
+</body>
+</html>
