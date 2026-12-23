@@ -25,7 +25,7 @@ button.ghostbtn{background:#eef2ff;color:#0a0f1e}
 .small{font-size:13px;color:#93a0c4;line-height:1.5;margin-top:14px}
 video#vid{display:none}
 </style></head><body>
-<header><h1>👻 GHOST <span>MODE</span></h1><div class="badge">v8</div></header>
+<header><h1>👻 GHOST <span>MODE</span></h1><div class="badge">v9</div></header>
 <main>
 <div class="stage"><canvas id="out" width="720" height="960"></canvas>
 <video id="remote" playsinline autoplay style="display:none;position:absolute;right:12px;bottom:12px;width:34%;border-radius:14px;border:2px solid #8ef5c8;z-index:3"></video>
@@ -280,6 +280,17 @@ document.getElementById('installBtn').onclick=async()=>{
   say(r.outcome==='accepted'?'✅ Installed. Ghost Mode is now an app on your home screen.':'Tap the button again any time to install.');
   deferredInstall=null;return}
  say('To put it on your phone: tap the <b>⋮ menu</b> at the top of Chrome, then <b>Add to Home screen</b> / <b>Install app</b>. It becomes a real app icon — no app store needed.')};
+
+const FRIEND_HASHES=['7ef68b76df1be664908077f6d1f6ff24af2f0ef7acbfa44c05b1fc457d2c8046', '16531f9b7bdb0ced710bec6570c4d25217d5530b177a92fe53cde63e8c8b0142'];
+async function checkFriend(code){if(!code)return false;
+ const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(code.trim().toUpperCase()));
+ const hex=[...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('');
+ if(FRIEND_HASHES.includes(hex)){localStorage.setItem('ghost-friend','1');
+  document.querySelector('.badge').textContent='⭐ FRIEND — FREE FOREVER';
+  say('⭐ <b>Magic code accepted.</b> Ghost Mode is free for you — Jared sent you in.');return true}return false}
+(async()=>{const q=new URLSearchParams(location.search);
+ if(localStorage.getItem('ghost-friend'))document.querySelector('.badge').textContent='⭐ FRIEND — FREE FOREVER';
+ if(q.get('code'))await checkFriend(q.get('code'))})();
 // idle screen
 ctx.fillStyle='#0a0f1e';ctx.fillRect(0,0,W,H);ctx.font='150px system-ui';ctx.textAlign='center';ctx.fillText('👻',W/2,430);
 ctx.fillStyle='#fff';ctx.font='bold 42px system-ui';ctx.fillText('GHOST MODE',W/2,540);
