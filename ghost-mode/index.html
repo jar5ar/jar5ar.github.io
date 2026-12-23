@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ghost Mode — Video Call Privacy</title>
+<meta name="description" content="One tap invisible on a video call. Ghost, black, background replace, avatar, instant return.">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#07090f;color:#f4f6ff}
+header{padding:16px 16px 8px;display:flex;justify-content:space-between;align-items:center}
+h1{font-size:26px;margin:0;letter-spacing:.5px}h1 span{color:#8ef5c8}
+.badge{font-size:12px;border:1px solid #2a3350;border-radius:999px;padding:6px 10px;color:#aeb8d8}
+main{max-width:760px;margin:0 auto;padding:8px 14px 28px}
+.stage{position:relative;background:#000;border-radius:20px;overflow:hidden;border:1px solid #232b45;aspect-ratio:3/4;max-height:68vh;margin:0 auto}
+canvas#out{width:100%;height:100%;display:block;object-fit:cover}
+.pill{position:absolute;left:12px;top:12px;background:rgba(0,0,0,.62);padding:8px 12px;border-radius:999px;font-weight:700;font-size:14px}
+.mic{position:absolute;right:12px;top:12px;background:rgba(0,0,0,.62);padding:8px 12px;border-radius:999px;font-size:13px}
+#status{margin:12px 2px;color:#c7cfec;font-size:15px;line-height:1.45;min-height:44px}
+.grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+button{border:0;border-radius:16px;padding:16px 8px;font-size:16px;font-weight:800;background:#18203a;color:#fff;cursor:pointer}
+button:active{transform:scale(.98)}button.on{background:#19c37d;color:#04120b}
+button.big{width:100%;background:#8ef5c8;color:#04120b;font-size:19px;padding:18px;margin:4px 0 10px}
+button.ghostbtn{background:#eef2ff;color:#0a0f1e}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.small{font-size:13px;color:#93a0c4;line-height:1.5;margin-top:14px}
+video{display:none}
+</style></head><body>
+<header><h1>👻 GHOST <span>MODE</span></h1><div class="badge">ENGINE v1</div></header>
+<main>
+<div class="stage"><canvas id="out" width="720" height="960"></canvas>
+<div class="pill" id="modePill">● LIVE</div><div class="mic" id="micPill">🎙 —</div></div>
+<p id="status">Tap Start camera. Then step out of frame, tap <b>Capture empty room</b>, step back in, and tap <b>Ghost</b> — you disappear, the call keeps going.</p>
+<button class="big" id="startBtn">📷 Start camera</button>
+<div class="grid">
+<button data-mode="live" class="on">● Live</button>
+<button data-mode="ghost" class="ghostbtn">👻 Ghost</button>
+<button data-mode="black">⬛ Black</button>
+<button data-mode="bg">🏙 Background</button>
+<button data-mode="avatar">🎭 Avatar</button>
+<button data-mode="blur">🌫 Blur me</button>
+</div>
+<div class="row">
+<button id="capBtn">📸 Capture empty room</button>
+<button id="flipBtn">🔄 Flip camera</button>
+<button id="recBtn">⏺ Record proof</button>
+<button id="shareBtn">🔗 Copy link</button>
+</div>
+<p class="small">This is the real Ghost engine running on your phone — the same modes that go into the Windows virtual camera for Zoom / Teams / Meet. Double-tap the picture to flip Ghost ⇄ Live instantly. Nothing is uploaded; video stays on this device.</p>
+</main>
+<video id="vid" playsinline muted autoplay></video>
+<script>
+const vid=document.getElementById('vid'),out=document.getElementById('out'),ctx=out.getContext('2d');
+const statusEl=document.getElementById('status'),pill=document.getElementById('modePill'),micPill=document.getElementById('micPill');
+let mode='live',stream=null,facing='user',level=0,started=0,rec=null,chunks=[];
+const W=720,H=960,SW=180,SH=240;
+const bgC=document.createElement('canvas');bgC.width=W;bgC.height=H;
+const tmpC=document.createElement('canvas');tmpC.width=W;tmpC.height=H;
+const maskC=document.createElement('canvas');maskC.width=SW;maskC.height=SH;
+const smallC=document.createElement('canvas');smallC.width=SW;smallC.height=SH;
+let bgSmall=null,maskPrev=new Float32Array(SW*SH),hasBg=false;
+function say(t){statusEl.innerHTML=t}
+function drawVideo(c,w,h){const vw=vid.videoWidth||720,vh=vid.videoHeight||960,s=Math.max(w/vw,h/vh),dw=vw*s,dh=vh*s;
+ c.save();if(facing==='user'){c.translate(w,0);c.scale(-1,1)}c.drawImage(vid,(w-dw)/2,(h-dh)/2,dw,dh);c.restore()}
+async function start(){
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1280},height:{ideal:960}},audio:true})}
+ catch(e){try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:false})}catch(e2){say('Camera blocked. Allow camera permission, then tap Start again.');return}}
+ vid.srcObject=stream;await vid.play();started=Date.now();
+ document.getElementById('startBtn').textContent='✅ Camera on';
+ try{const ac=new (window.AudioContext||window.webkitAudioContext)(),src=ac.createMediaStreamSource(stream),an=ac.createAnalyser();an.fftSize=512;src.connect(an);
+  const buf=new Uint8Array(an.frequencyBinCount);(function meter(){an.getByteTimeDomainData(buf);let s=0;for(const v of buf)s+=(v-128)*(v-128);level=Math.min(1,Math.sqrt(s/buf.length)/28);micPill.textContent='🎙 '+Math.round(level*100)+'%';requestAnimationFrame(meter)})()}catch(e){}
+ say('Camera live. Step out of frame, tap <b>Capture empty room</b>, step back, tap <b>👻 Ghost</b>.');
+ requestAnimationFrame(frame);
+}
+function captureBg(){if(!stream){say('Start the camera first.');return}
+ drawVideo(bgC.getContext('2d'),W,H);
+ const sc=smallC.getContext('2d',{willReadFrequently:true});drawVideo(sc,SW,SH);
+ bgSmall=sc.getImageData(0,0,SW,SH).data.slice();hasBg=true;maskPrev.fill(0);
+ say('Empty room captured ✅ Step back in and tap <b>👻 Ghost</b> — watch yourself vanish.')}
+function computeMask(){
+ const sc=smallC.getContext('2d',{willReadFrequently:true});drawVideo(sc,SW,SH);
+ const cur=sc.getImageData(0,0,SW,SH).data,img=sc.createImageData(SW,SH);
+ for(let i=0,p=0;i<cur.length;i+=4,p++){
+  const d=Math.abs(cur[i]-bgSmall[i])+Math.abs(cur[i+1]-bgSmall[i+1])+Math.abs(cur[i+2]-bgSmall[i+2]);
+  let m=d>70?1:0; m=maskPrev[p]*0.55+m*0.45; maskPrev[p]=m;
+  img.data[i]=255;img.data[i+1]=255;img.data[i+2]=255;img.data[i+3]=m*255;}
+ maskC.getContext('2d').putImageData(img,0,0);
+}
+function masked(drawFn){const t=tmpC.getContext('2d');t.clearRect(0,0,W,H);drawFn(t);
+ t.globalCompositeOperation='destination-in';t.filter='blur(6px)';t.drawImage(maskC,0,0,W,H);
+ t.filter='none';t.globalCompositeOperation='source-over';ctx.drawImage(tmpC,0,0)}
+function scene(){const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#1b2a52');g.addColorStop(.6,'#3a2a63');g.addColorStop(1,'#0c1226');
+ ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.fillStyle='rgba(255,255,255,.85)';
+ for(let i=0;i<70;i++){ctx.globalAlpha=.25+((i*37)%70)/100;ctx.fillRect((i*97)%W,(i*173)%(H*.55),3,3)}ctx.globalAlpha=1;
+ ctx.fillStyle='#0a0f22';const hs=[300,430,250,520,360,470,290];
+ hs.forEach((h,i)=>{ctx.fillRect(i*108,H-h,96,h);ctx.fillStyle='#ffd97a';
+  for(let y=0;y<h-40;y+=42)for(let x=12;x<84;x+=26)if((x+y+i)%3)ctx.fillRect(i*108+x,H-h+y+16,12,16);ctx.fillStyle='#0a0f22'});
+ ctx.fillStyle='#f5f7ff';ctx.beginPath();ctx.arc(600,130,46,0,7);ctx.fill()}
+function avatar(t){scene();const bob=Math.sin(t/420)*14,cx=W/2,cy=430+bob;
+ ctx.fillStyle='rgba(240,248,255,.96)';ctx.beginPath();
+ ctx.arc(cx,cy-90,150,Math.PI,0);ctx.lineTo(cx+150,cy+230);
+ for(let i=0;i<5;i++)ctx.quadraticCurveTo(cx+120-i*60,cy+180+((i%2)?40:-10),cx+90-i*60,cy+230);
+ ctx.closePath();ctx.fill();
+ const blink=(t%3400)<130;ctx.fillStyle='#10162e';
+ if(blink){ctx.fillRect(cx-82,cy-112,54,8);ctx.fillRect(cx+28,cy-112,54,8)}
+ else{ctx.beginPath();ctx.arc(cx-55,cy-105,17,0,7);ctx.arc(cx+55,cy-105,17,0,7);ctx.fill()}
+ ctx.beginPath();ctx.ellipse(cx,cy-28,26,10+level*46,0,0,7);ctx.fill();
+ ctx.fillStyle='rgba(255,150,180,.55)';ctx.beginPath();ctx.arc(cx-105,cy-45,24,0,7);ctx.arc(cx+105,cy-45,24,0,7);ctx.fill();
+ ctx.fillStyle='#fff';ctx.font='bold 34px system-ui';ctx.textAlign='center';ctx.fillText('GHOST MODE',cx,H-70)}
+function frame(t){if(!stream)return;
+ if(mode==='live')drawVideo(ctx,W,H);
+ else if(mode==='black'){ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);ctx.fillStyle='#8ef5c8';ctx.font='bold 44px system-ui';ctx.textAlign='center';
+  ctx.fillText('👻 GHOST MODE',W/2,H/2-10);ctx.fillStyle='#aeb8d8';ctx.font='28px system-ui';ctx.fillText('camera private — call continues',W/2,H/2+44)}
+ else if(mode==='avatar')avatar(t);
+ else if(!hasBg){drawVideo(ctx,W,H);ctx.fillStyle='rgba(0,0,0,.66)';ctx.fillRect(40,H/2-90,W-80,180);
+  ctx.fillStyle='#fff';ctx.font='bold 34px system-ui';ctx.textAlign='center';
+  ctx.fillText('Step out of frame,',W/2,H/2-24);ctx.fillText('tap Capture empty room',W/2,H/2+30)}
+ else{computeMask();
+  if(mode==='ghost'){drawVideo(ctx,W,H);masked(c=>c.drawImage(bgC,0,0))}
+  else if(mode==='bg'){scene();masked(c=>drawVideo(c,W,H))}
+  else if(mode==='blur'){drawVideo(ctx,W,H);masked(c=>{c.filter='blur(22px) saturate(1.2)';drawVideo(c,W,H);c.filter='none'})}}
+ requestAnimationFrame(frame)}
+const names={live:'● LIVE',ghost:'👻 GHOST — invisible',black:'⬛ BLACK — private',bg:'🏙 BACKGROUND',avatar:'🎭 AVATAR',blur:'🌫 BLURRED'};
+function setMode(m){mode=m;pill.textContent=names[m];
+ document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));
+ if(m==='ghost')say(hasBg?'👻 <b>Ghost on.</b> You are invisible — your voice and the call keep going. Tap Live to come back instantly.':'Step out, tap <b>Capture empty room</b> first, then Ghost.');
+ if(m==='live')say('● Back live, instantly. That is the whole point.');
+ if(m==='black')say('⬛ Black privacy screen. Call continues, nobody sees your room.');
+ if(m==='avatar')say('🎭 Avatar on — talk, its mouth moves with your voice.');
+ if(m==='bg')say(hasBg?'🏙 Background replaced. You stay, your room goes.':'Capture the empty room first so I know what to replace.');
+ if(m==='blur')say(hasBg?'🌫 You are blurred, room stays sharp.':'Capture the empty room first.')}
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
+document.getElementById('startBtn').onclick=start;
+document.getElementById('capBtn').onclick=captureBg;
+document.getElementById('flipBtn').onclick=async()=>{facing=facing==='user'?'environment':'user';hasBg=false;if(stream)stream.getTracks().forEach(t=>t.stop());start()};
+out.ondblclick=()=>setMode(mode==='ghost'?'live':'ghost');
+let lastTap=0;out.addEventListener('touchend',()=>{const n=Date.now();if(n-lastTap<350)setMode(mode==='ghost'?'live':'ghost');lastTap=n});
+document.getElementById('shareBtn').onclick=async()=>{const u=location.href;
+ try{await navigator.clipboard.writeText(u);say('Link copied: '+u)}catch(e){say(u)}};
+document.getElementById('recBtn').onclick=function(){
+ if(rec&&rec.state==='recording'){rec.stop();return}
+ if(!stream){say('Start the camera first.');return}
+ const cs=out.captureStream(30);stream.getAudioTracks().forEach(t=>cs.addTrack(t));
+ chunks=[];rec=new MediaRecorder(cs);rec.ondataavailable=e=>chunks.push(e.data);
+ rec.onstop=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(chunks,{type:'video/webm'}));
+  a.download='ghost-mode-proof.webm';a.click();this.textContent='⏺ Record proof';say('Proof clip downloaded ✅ That is exactly what the other side sees.')};
+ rec.start();this.textContent='⏹ Stop recording';say('Recording… go Ghost, talk, come back Live, then stop.')};
+// idle screen
+ctx.fillStyle='#0a0f1e';ctx.fillRect(0,0,W,H);ctx.font='150px system-ui';ctx.textAlign='center';ctx.fillText('👻',W/2,430);
+ctx.fillStyle='#fff';ctx.font='bold 42px system-ui';ctx.fillText('GHOST MODE',W/2,540);
+ctx.fillStyle='#aeb8d8';ctx.font='28px system-ui';ctx.fillText('tap Start camera',W/2,600);
+</script></body></html>
