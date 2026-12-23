@@ -25,7 +25,7 @@ button.ghostbtn{background:#eef2ff;color:#0a0f1e}
 .small{font-size:13px;color:#93a0c4;line-height:1.5;margin-top:14px}
 video#vid{display:none}
 </style></head><body>
-<header><h1>👻 GHOST <span>MODE</span></h1><div class="badge">v4 · EASY TEST</div></header>
+<header><h1>👻 GHOST <span>MODE</span></h1><div class="badge">v5</div></header>
 <main>
 <div class="stage"><canvas id="out" width="720" height="960"></canvas>
 <video id="remote" playsinline autoplay style="display:none;position:absolute;right:12px;bottom:12px;width:34%;border-radius:14px;border:2px solid #8ef5c8;z-index:3"></video>
@@ -105,7 +105,7 @@ function captureBg(){if(!stream){say('Start the camera first.');return}
  drawVideo(bgC.getContext('2d'),W,H);
  const sc=smallC.getContext('2d',{willReadFrequently:true});drawVideo(sc,SW,SH);
  bgSmall=sc.getImageData(0,0,SW,SH).data.slice();hasBg=true;maskPrev.fill(0);
- say('Empty room captured ✅ Step back in and tap <b>👻 Ghost</b> — watch yourself vanish.')}
+ say('Room captured. Step back in — you are now <b>invisible</b>. Tap Live to come back.');setMode('ghost')}
 function computeMask(){
  const sc=smallC.getContext('2d',{willReadFrequently:true});drawVideo(sc,SW,SH);
  const cur=sc.getImageData(0,0,SW,SH).data,img=sc.createImageData(SW,SH);
@@ -162,12 +162,19 @@ function drawDisguise(){if(disguise==='none'||!landmarks)return;
   ctx.ellipse(cx,(mouth.y+chin.y)/2+fw*.08,fw*.42,(chin.y-mouth.y)*.85+fw*.12,0,0,Math.PI);ctx.fill();
   ctx.beginPath();ctx.ellipse(cx,mouth.y-fw*.02,fw*.3,fw*.09,0,0,7);ctx.fill()};
  const wig=(col)=>{ctx.fillStyle=col;ctx.beginPath();
-  ctx.ellipse(cx,top.y+fw*.18,fw*.62,fw*.55,0,Math.PI,0);ctx.fill();
-  ctx.fillRect(cx-fw*.62,top.y+fw*.1,fw*.2,fw*.85);ctx.fillRect(cx+fw*.42,top.y+fw*.1,fw*.2,fw*.85)};
+  ctx.ellipse(cx,top.y+fw*.22,fw*.6,fw*.5,0,Math.PI,0);
+  ctx.quadraticCurveTo(cx+fw*.62,top.y+fw*.75,cx+fw*.5,chin.y+fw*.15);
+  ctx.quadraticCurveTo(cx+fw*.42,top.y+fw*.45,cx+fw*.44,top.y+fw*.28);
+  ctx.quadraticCurveTo(cx,top.y-fw*.02,cx-fw*.44,top.y+fw*.28);
+  ctx.quadraticCurveTo(cx-fw*.42,top.y+fw*.45,cx-fw*.5,chin.y+fw*.15);
+  ctx.quadraticCurveTo(cx-fw*.62,top.y+fw*.75,cx-fw*.6,top.y+fw*.22);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.18)';ctx.lineWidth=3;
+  for(let i=-3;i<=3;i++){ctx.beginPath();ctx.moveTo(cx+i*fw*.13,top.y-fw*.18);
+   ctx.quadraticCurveTo(cx+i*fw*.2,top.y+fw*.25,cx+i*fw*.16,top.y+fw*.6);ctx.stroke()}};
  if(disguise==='glasses')glasses();
  if(disguise==='spy'){hat('#151a2c');glasses();beard('#20242e')}
  if(disguise==='beard')beard('#3a2a1c');
- if(disguise==='wig'){wig('#6b3fa0');glasses()}
+ if(disguise==='wig'){wig('#3a2417');glasses()}
  if(disguise==='older'){wig('#cfd3d8');beard('#cfd3d8');
   ctx.strokeStyle='rgba(90,70,60,.65)';ctx.lineWidth=3;
   for(let i=0;i<3;i++){ctx.beginPath();ctx.moveTo(cx-fw*.3,top.y+fw*(.34+i*.11));ctx.quadraticCurveTo(cx,top.y+fw*(.4+i*.11),cx+fw*.3,top.y+fw*(.34+i*.11));ctx.stroke()}}
