@@ -25,13 +25,14 @@ button.ghostbtn{background:#eef2ff;color:#0a0f1e}
 .small{font-size:13px;color:#93a0c4;line-height:1.5;margin-top:14px}
 video#vid{display:none}
 </style></head><body>
-<header><h1>👻 GHOST <span>MODE</span></h1><div class="badge">v7</div></header>
+<header><h1>👻 GHOST <span>MODE</span></h1><div class="badge">v8</div></header>
 <main>
 <div class="stage"><canvas id="out" width="720" height="960"></canvas>
 <video id="remote" playsinline autoplay style="display:none;position:absolute;right:12px;bottom:12px;width:34%;border-radius:14px;border:2px solid #8ef5c8;z-index:3"></video>
 <div class="pill" id="modePill">● LIVE</div><div class="mic" id="micPill">🎙 —</div></div>
 <p id="status">Tap Start camera. Then step out of frame, tap <b>Capture empty room</b>, step back in, and tap <b>Ghost</b> — you disappear, the call keeps going.</p>
 <button class="big" id="startBtn">📷 Start camera</button>
+<button class="big" id="installBtn" style="background:#ffd166">📲 Put Ghost Mode on my phone</button>
 <button class="big" id="capBtn" style="background:#8ef5c8">📸 Capture empty room</button>
 <div class="grid">
 <button data-mode="live" class="on">● Live</button>
@@ -271,6 +272,14 @@ document.getElementById('fsBtn').onclick=()=>{const st=document.querySelector('.
  if(document.fullscreenElement)document.exitFullscreen();else if(st.requestFullscreen)st.requestFullscreen()};
 document.getElementById('waitBtn').onclick=()=>{location.href='mailto:orbitos887@gmail.com?subject=Ghost%20Mode%20Windows%20beta&body=Put%20me%20on%20the%20Ghost%20Mode%20Windows%20beta%20list.'};
 document.addEventListener('keydown',e=>{if(e.code==='Space'&&stream){e.preventDefault();setMode(mode==='ghost'?'live':'ghost')}});
+
+let deferredInstall=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e});
+document.getElementById('installBtn').onclick=async()=>{
+ if(deferredInstall){deferredInstall.prompt();const r=await deferredInstall.userChoice;
+  say(r.outcome==='accepted'?'✅ Installed. Ghost Mode is now an app on your home screen.':'Tap the button again any time to install.');
+  deferredInstall=null;return}
+ say('To put it on your phone: tap the <b>⋮ menu</b> at the top of Chrome, then <b>Add to Home screen</b> / <b>Install app</b>. It becomes a real app icon — no app store needed.')};
 // idle screen
 ctx.fillStyle='#0a0f1e';ctx.fillRect(0,0,W,H);ctx.font='150px system-ui';ctx.textAlign='center';ctx.fillText('👻',W/2,430);
 ctx.fillStyle='#fff';ctx.font='bold 42px system-ui';ctx.fillText('GHOST MODE',W/2,540);
