@@ -25,7 +25,7 @@ button.ghostbtn{background:#eef2ff;color:#0a0f1e}
 .small{font-size:13px;color:#93a0c4;line-height:1.5;margin-top:14px}
 video#vid{display:none}
 </style></head><body>
-<header><h1>👻 GHOST <span>MODE</span></h1><div class="badge">v10</div></header>
+<header><h1>👻 GHOST <span>MODE</span></h1><div class="badge">v11</div></header>
 <main>
 <div class="stage"><canvas id="out" width="720" height="960"></canvas>
 <video id="remote" playsinline autoplay style="display:none;position:absolute;right:12px;bottom:12px;width:34%;border-radius:14px;border:2px solid #8ef5c8;z-index:3"></video>
@@ -230,7 +230,7 @@ document.getElementById('sceneBtn').onclick=function(){sceneIdx=(sceneIdx+1)%4;
  this.textContent='🏙 Scene: '+sceneNames[sceneIdx];if(mode!=='bg')setMode('bg');
  say('Environment: <b>'+sceneNames[sceneIdx]+'</b>. Capture empty room first if your room is still showing.')};
 document.querySelectorAll('[data-dis]').forEach(b=>b.onclick=()=>{
- disguise=(disguise===b.dataset.dis&&disguise!=='none')?'none':b.dataset.dis;initMesh();
+ disguise=(disguise===b.dataset.dis&&disguise!=='none')?'none':b.dataset.dis;initMesh();if(disguise!=='none'&&mode!=='live'&&mode!=='bg')setMode('live');
  document.querySelectorAll('[data-dis]').forEach(x=>x.classList.toggle('on',x.dataset.dis===disguise));
  say(disguise==='none'?'Disguise off — that is really you.':
   '🎭 <b>'+b.textContent.trim()+'</b> on. It tracks your face — turn your head, talk, move. Labelled digitally altered, never somebody else.')});
