@@ -65,16 +65,22 @@ video{display:none}
   </div>
   <div class="row">
     <button id="endCallBtn">End call</button>
-    <button id="subscribeBtn" class="gold">Unlock Pro — $9/month</button>
+    <button id="subscribeBtn" class="gold">Unlock Pro — $29 one-time</button>
   </div>
 
   <p class="note">This is a browser-based camera-effects app. It does not create a Windows virtual camera or inject video into Zoom, Teams, WhatsApp, or other apps. Browser calling is a separate peer-to-peer call feature and requires both people to use this app. The background capture uses simple pixel differences; moving cameras, lighting changes, shadows, and similar-colored clothing can cause errors. No camera upload is performed by the effects renderer; a call transmits your selected audio/video to the other participant.</p>
 
   <section class="panel">
-    <h2 style="margin:0 0 8px">Ghost Mode Pro</h2>
-    <p class="note">$9/month subscription. Checkout is handled by Stripe. Cancel or update payment details in the billing portal.</p>
-    <button id="panelSubscribe" class="primary">Subscribe securely with Stripe</button>
-    <p id="planStatus" class="note">Checking subscription…</p>
+    <h2 style="margin:0 0 8px">Ghost Mode Pro — $29 one-time</h2>
+    <p class="note">One payment of $29, yours forever. No monthly fee, no subscription. Checkout is handled securely by Stripe. Unlocks Ghost, Blur, Background, Avatar, disguises and voice effects on this device.</p>
+    <button id="panelSubscribe" class="primary">Buy Ghost Mode — $29 one-time</button>
+    <p id="planStatus" class="note">Free version: Live and Black. Pro effects unlock after the $29 payment.</p>
+  </section>
+
+  <section class="panel">
+    <h2 style="margin:0 0 8px">Buy the whole app — $800</h2>
+    <p class="note">Want to own Ghost Mode itself? $800 one-time buys the whole app. The whole app, code and brand transfer after payment clears and Jared confirms handover. No code before payment clears.</p>
+    <button id="buyWholeBtn" class="primary" style="background:#ffd166">Buy the whole app — $800</button>
   </section>
 
   <video id="camera" playsinline muted autoplay></video>
@@ -114,7 +120,7 @@ video{display:none}
   }
   function setMode(next) {
     if (["ghost", "blur", "bg", "avatar"].includes(next) && !isPro) {
-      say("That effect is part of Ghost Mode Pro. Subscribe to unlock it.");
+      say("That effect is part of Ghost Mode Pro. Buy it once for $29 to unlock it — no monthly fee.");
       return;
     }
     if (next === "ghost" && !emptyRoom) {
@@ -263,29 +269,43 @@ video{display:none}
     voiceFilter.Q.value = p.q; voiceGain.gain.value = p.gain;
     $("voiceBtn").textContent = "🎙 Voice: " + ["Normal","Deep","Bright","Robot"][voiceMode];
   }
-  async function subscribe() {
-    try {
-      const response = await fetch("/api/create-checkout-session", {method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Checkout unavailable");
-      location.href = data.url;
-    } catch (e) { say(e.message); }
+  const PAY29 = "https://buy.stripe.com/00w4gscBE2wLfBhbOP7wA08";
+  const PAY800 = "https://buy.stripe.com/5kQ7sE0SW9ZdgFl6uv7wA09";
+  const VERIFY_URL = "https://call-santa-verify.jaredcraiter4.workers.dev";
+  function applyPro(kind) {
+    isPro = true;
+    $("planStatus").textContent = kind === "buy_whole_app"
+      ? "✅ Whole-app purchase confirmed. Pro is unlocked on this device. Jared confirms handover of the app, code and brand now that payment has cleared."
+      : "✅ Pro unlocked on this device — yours forever, no monthly fee.";
+    $("subscribeBtn").textContent = "✅ Pro unlocked";
+    $("panelSubscribe").textContent = "✅ Pro unlocked — yours forever";
   }
+  function subscribe() { if (isPro) return say("Pro is already unlocked on this device."); location.href = PAY29; }
+  function buyWhole() { location.href = PAY800; }
   async function loadAccess() {
+    if (localStorage.getItem("ghost-pro") === "1") applyPro(localStorage.getItem("ghost-pro-kind"));
+    const sessionId = new URLSearchParams(location.search).get("session_id");
+    if (!sessionId) return;
+    say("Payment received — verifying with Stripe…");
     try {
-      const r = await fetch("/api/access"); const data = await r.json();
-      isPro = !!data.pro;
-      $("planStatus").textContent = isPro ? "Pro is active (" + data.status + ")." : "Plan: Free. Subscribe to unlock Pro effects.";
-      $("subscribeBtn").textContent = isPro ? "Pro active" : "Unlock Pro — $9/month";
-      document.querySelectorAll("[data-dis]").forEach(b => { if (b.dataset.dis !== "none") b.disabled = !isPro; });
-    } catch { $("planStatus").textContent = "Subscription status could not be checked."; }
+      const r = await fetch(VERIFY_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ session_id: sessionId }) });
+      const data = await r.json();
+      if (r.ok && data.ok && data.ghost) {
+        localStorage.setItem("ghost-pro", "1");
+        localStorage.setItem("ghost-pro-kind", data.kind || "use_app");
+        applyPro(data.kind);
+        say(data.kind === "buy_whole_app" ? "✅ $800 purchase verified. Pro unlocked. Jared confirms handover next." : "✅ $29 payment verified. Ghost Mode Pro is yours forever.");
+      } else if (!isPro) {
+        say("Payment could not be verified yet. If you just paid, wait a moment and reopen the link from your receipt, or contact Jared.");
+      }
+    } catch (e) {
+      if (!isPro) say("Payment verification could not be reached. Check your connection and reopen the page.");
+    }
+    history.replaceState(null, "", location.pathname);
   }
-  async function openPortal() {
-    try {
-      const r = await fetch("/api/customer-portal",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
-      const data = await r.json(); if (!r.ok) throw new Error(data.error || "Billing portal unavailable");
-      location.href = data.url;
-    } catch(e) { say(e.message); }
+  function openPortal() {
+    document.querySelector(".panel").scrollIntoView({ behavior: "smooth" });
+    say(isPro ? "✅ Pro is unlocked on this device — $29 one-time, nothing monthly to cancel." : "Ghost Mode Pro is $29 one-time, yours forever. No monthly fee, no billing portal needed.");
   }
   function toggleRecord() {
     if (!stream) return say("Start the camera first.");
@@ -359,7 +379,7 @@ video{display:none}
   $("captureBtn").addEventListener("click", captureEmptyRoom);
   document.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
   document.querySelectorAll("[data-dis]").forEach(b => b.addEventListener("click", () => {
-    if (b.dataset.dis !== "none" && !isPro) return say("Subscribe to Ghost Mode Pro to unlock disguises.");
+    if (b.dataset.dis !== "none" && !isPro) return say("Buy Ghost Mode Pro once for $29 to unlock disguises.");
     disguise = b.dataset.dis;
     document.querySelectorAll("[data-dis]").forEach(x => x.classList.toggle("active", x.dataset.dis === disguise));
     say(disguise === "none" ? "Disguise overlay off." : "Decorative disguise overlay selected. It is not face-tracked.");
@@ -375,6 +395,7 @@ video{display:none}
   $("subscribeBtn").addEventListener("click", subscribe);
   $("panelSubscribe").addEventListener("click", subscribe);
   $("billingBtn").addEventListener("click", openPortal);
+  $("buyWholeBtn").addEventListener("click", buyWhole);
   loadAccess();
 })();
 </script>
