@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Ghost Mode — Video Call Privacy</title>
+<title>Ghost Mode — Disguise Studio</title>
 <meta name="description" content="One tap invisible on a video call. Ghost, black, background replace, avatar, instant return.">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -24,7 +24,7 @@ button.ghostbtn{background:#eef2ff;color:#0a0f1e}
 .small{font-size:13px;color:#93a0c4;line-height:1.5;margin-top:14px}
 video{display:none}
 </style></head><body>
-<header><h1>👻 GHOST <span>MODE</span></h1><div class="badge">ENGINE v1</div></header>
+<header><h1>👻 GHOST <span>MODE</span></h1><div class="badge">DISGUISE STUDIO v2</div></header>
 <main>
 <div class="stage"><canvas id="out" width="720" height="960"></canvas>
 <div class="pill" id="modePill">● LIVE</div><div class="mic" id="micPill">🎙 —</div></div>
@@ -38,15 +38,28 @@ video{display:none}
 <button data-mode="avatar">🎭 Avatar</button>
 <button data-mode="blur">🌫 Blur me</button>
 </div>
+<p class="small" style="margin:16px 2px 8px"><b style="color:#fff">🎭 Disguise</b> — face-tracked, moves with you</p>
+<div class="grid">
+<button data-dis="none" class="on">None</button>
+<button data-dis="glasses">🕶 Glasses</button>
+<button data-dis="spy">🕵 Spy</button>
+<button data-dis="beard">🧔 Beard</button>
+<button data-dis="wig">💇 Wig</button>
+<button data-dis="older">👴 Older</button>
+<button data-dis="younger">✨ Younger</button>
+<button id="sceneBtn">🏙 Scene: City</button>
+<button id="voiceBtn">🎙 Voice: Normal</button>
+</div>
 <div class="row">
 <button id="capBtn">📸 Capture empty room</button>
 <button id="flipBtn">🔄 Flip camera</button>
 <button id="recBtn">⏺ Record proof</button>
 <button id="shareBtn">🔗 Copy link</button>
 </div>
-<p class="small">This is the real Ghost engine running on your phone — the same modes that go into the Windows virtual camera for Zoom / Teams / Meet. Double-tap the picture to flip Ghost ⇄ Live instantly. Nothing is uploaded; video stays on this device.</p>
+<p class="small">Disguises are synthetic and labelled digitally altered — never another real person. This engine goes into the Windows virtual camera for Zoom / Teams / Meet. Double-tap the picture to flip Ghost ⇄ Live instantly. Nothing is uploaded; video stays on this device.</p>
 </main>
 <video id="vid" playsinline muted autoplay></video>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js"></script>
 <script>
 const vid=document.getElementById('vid'),out=document.getElementById('out'),ctx=out.getContext('2d');
 const statusEl=document.getElementById('status'),pill=document.getElementById('modePill'),micPill=document.getElementById('micPill');
@@ -56,7 +69,7 @@ const bgC=document.createElement('canvas');bgC.width=W;bgC.height=H;
 const tmpC=document.createElement('canvas');tmpC.width=W;tmpC.height=H;
 const maskC=document.createElement('canvas');maskC.width=SW;maskC.height=SH;
 const smallC=document.createElement('canvas');smallC.width=SW;smallC.height=SH;
-let bgSmall=null,maskPrev=new Float32Array(SW*SH),hasBg=false;
+let bgSmall=null,maskPrev=new Float32Array(SW*SH),hasBg=false,disguise='none',sceneIdx=0,voiceMode=0,landmarks=null,faceMesh=null,meshBusy=false,audioDest=null,voiceNodes=null;
 function say(t){statusEl.innerHTML=t}
 function drawVideo(c,w,h){const vw=vid.videoWidth||720,vh=vid.videoHeight||960,s=Math.max(w/vw,h/vh),dw=vw*s,dh=vh*s;
  c.save();if(facing==='user'){c.translate(w,0);c.scale(-1,1)}c.drawImage(vid,(w-dw)/2,(h-dh)/2,dw,dh);c.restore()}
@@ -66,6 +79,9 @@ async function start(){
  vid.srcObject=stream;await vid.play();started=Date.now();
  document.getElementById('startBtn').textContent='✅ Camera on';
  try{const ac=new (window.AudioContext||window.webkitAudioContext)(),src=ac.createMediaStreamSource(stream),an=ac.createAnalyser();an.fftSize=512;src.connect(an);
+  audioDest=ac.createMediaStreamDestination();voiceNodes={ac,src};
+  const filt=ac.createBiquadFilter(),gain=ac.createGain();src.connect(filt);filt.connect(gain);gain.connect(audioDest);
+  voiceNodes.filt=filt;voiceNodes.gain=gain;applyVoice();
   const buf=new Uint8Array(an.frequencyBinCount);(function meter(){an.getByteTimeDomainData(buf);let s=0;for(const v of buf)s+=(v-128)*(v-128);level=Math.min(1,Math.sqrt(s/buf.length)/28);micPill.textContent='🎙 '+Math.round(level*100)+'%';requestAnimationFrame(meter)})()}catch(e){}
  say('Camera live. Step out of frame, tap <b>Capture empty room</b>, step back, tap <b>👻 Ghost</b>.');
  requestAnimationFrame(frame);
@@ -87,7 +103,10 @@ function computeMask(){
 function masked(drawFn){const t=tmpC.getContext('2d');t.clearRect(0,0,W,H);drawFn(t);
  t.globalCompositeOperation='destination-in';t.filter='blur(6px)';t.drawImage(maskC,0,0,W,H);
  t.filter='none';t.globalCompositeOperation='source-over';ctx.drawImage(tmpC,0,0)}
-function scene(){const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#1b2a52');g.addColorStop(.6,'#3a2a63');g.addColorStop(1,'#0c1226');
+function scene(){if(sceneIdx===1){const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#7ec8e3');g.addColorStop(.55,'#cfeef7');g.addColorStop(.56,'#2e8fb8');g.addColorStop(.78,'#f2d492');g.addColorStop(1,'#e8c476');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff3b0';ctx.beginPath();ctx.arc(590,140,58,0,7);ctx.fill();return}
+ if(sceneIdx===2){ctx.fillStyle='#05060f';ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff';for(let i=0;i<160;i++){ctx.globalAlpha=.3+((i*53)%70)/100;ctx.fillRect((i*89)%W,(i*197)%H,3,3)}ctx.globalAlpha=1;const g=ctx.createRadialGradient(540,760,40,540,760,340);g.addColorStop(0,'#7aa2ff');g.addColorStop(1,'rgba(40,60,160,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(540,760,340,0,7);ctx.fill();return}
+ if(sceneIdx===3){ctx.fillStyle='#dfe6ef';ctx.fillRect(0,0,W,H);ctx.fillStyle='#b9c6d8';ctx.fillRect(0,H-260,W,260);ctx.fillStyle='#8fb7d9';ctx.fillRect(70,90,250,330);ctx.fillRect(400,90,250,330);ctx.fillStyle='#5b7a99';for(let i=0;i<4;i++){ctx.fillRect(70,90+i*84,250,8);ctx.fillRect(400,90+i*84,250,8)}ctx.fillStyle='#3d5a76';ctx.font='bold 34px system-ui';ctx.textAlign='center';ctx.fillText('OFFICE',W/2,70);return}
+ const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#1b2a52');g.addColorStop(.6,'#3a2a63');g.addColorStop(1,'#0c1226');
  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.fillStyle='rgba(255,255,255,.85)';
  for(let i=0;i<70;i++){ctx.globalAlpha=.25+((i*37)%70)/100;ctx.fillRect((i*97)%W,(i*173)%(H*.55),3,3)}ctx.globalAlpha=1;
  ctx.fillStyle='#0a0f22';const hs=[300,430,250,520,360,470,290];
@@ -105,6 +124,44 @@ function avatar(t){scene();const bob=Math.sin(t/420)*14,cx=W/2,cy=430+bob;
  ctx.beginPath();ctx.ellipse(cx,cy-28,26,10+level*46,0,0,7);ctx.fill();
  ctx.fillStyle='rgba(255,150,180,.55)';ctx.beginPath();ctx.arc(cx-105,cy-45,24,0,7);ctx.arc(cx+105,cy-45,24,0,7);ctx.fill();
  ctx.fillStyle='#fff';ctx.font='bold 34px system-ui';ctx.textAlign='center';ctx.fillText('GHOST MODE',cx,H-70)}
+
+function mapPt(lm){const vw=vid.videoWidth||720,vh=vid.videoHeight||960,s=Math.max(W/vw,H/vh),dw=vw*s,dh=vh*s;
+ let x=(W-dw)/2+lm.x*dw,y=(H-dh)/2+lm.y*dh; if(facing==='user')x=W-x; return{x,y}}
+function initMesh(){if(faceMesh||typeof FaceMesh==='undefined')return;
+ faceMesh=new FaceMesh({locateFile:f=>'https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/'+f});
+ faceMesh.setOptions({maxNumFaces:1,refineLandmarks:true,minDetectionConfidence:.5,minTrackingConfidence:.5});
+ faceMesh.onResults(r=>{landmarks=(r.multiFaceLandmarks&&r.multiFaceLandmarks[0])||null;meshBusy=false})}
+async function pumpMesh(){if(!faceMesh||meshBusy||disguise==='none'||!stream)return;meshBusy=true;
+ try{await faceMesh.send({image:vid})}catch(e){meshBusy=false}}
+function drawDisguise(){if(disguise==='none'||!landmarks)return;
+ const L=i=>mapPt(landmarks[i]),le=L(33),re=L(263),nose=L(1),top=L(10),chin=L(152),lc=L(234),rc=L(454),mouth=L(13);
+ const fw=Math.abs(rc.x-lc.x),cx=(lc.x+rc.x)/2,ang=Math.atan2(re.y-le.y,re.x-le.x);
+ ctx.save();ctx.translate(cx,(top.y+chin.y)/2);ctx.rotate(ang);ctx.translate(-cx,-(top.y+chin.y)/2);
+ const glasses=()=>{ctx.strokeStyle='#0b0b12';ctx.lineWidth=Math.max(7,fw*.035);ctx.fillStyle='rgba(10,12,24,.88)';
+  [le,re].forEach(e=>{ctx.beginPath();ctx.roundRect(e.x-fw*.21,e.y-fw*.13,fw*.42,fw*.27,fw*.08);ctx.fill();ctx.stroke()});
+  ctx.beginPath();ctx.moveTo(le.x+fw*.2,le.y-fw*.04);ctx.lineTo(re.x-fw*.2,re.y-fw*.04);ctx.stroke()};
+ const hat=(col)=>{ctx.fillStyle=col;ctx.beginPath();ctx.ellipse(cx,top.y+fw*.06,fw*.72,fw*.16,0,0,7);ctx.fill();
+  ctx.beginPath();ctx.roundRect(cx-fw*.46,top.y-fw*.52,fw*.92,fw*.6,fw*.12);ctx.fill();
+  ctx.fillStyle='#8ef5c8';ctx.fillRect(cx-fw*.46,top.y-fw*.08,fw*.92,fw*.1)};
+ const beard=(col)=>{ctx.fillStyle=col;ctx.beginPath();
+  ctx.ellipse(cx,(mouth.y+chin.y)/2+fw*.08,fw*.42,(chin.y-mouth.y)*.85+fw*.12,0,0,Math.PI);ctx.fill();
+  ctx.beginPath();ctx.ellipse(cx,mouth.y-fw*.02,fw*.3,fw*.09,0,0,7);ctx.fill()};
+ const wig=(col)=>{ctx.fillStyle=col;ctx.beginPath();
+  ctx.ellipse(cx,top.y+fw*.18,fw*.62,fw*.55,0,Math.PI,0);ctx.fill();
+  ctx.fillRect(cx-fw*.62,top.y+fw*.1,fw*.2,fw*.85);ctx.fillRect(cx+fw*.42,top.y+fw*.1,fw*.2,fw*.85)};
+ if(disguise==='glasses')glasses();
+ if(disguise==='spy'){hat('#151a2c');glasses();beard('#20242e')}
+ if(disguise==='beard')beard('#3a2a1c');
+ if(disguise==='wig'){wig('#6b3fa0');glasses()}
+ if(disguise==='older'){wig('#cfd3d8');beard('#cfd3d8');
+  ctx.strokeStyle='rgba(90,70,60,.65)';ctx.lineWidth=3;
+  for(let i=0;i<3;i++){ctx.beginPath();ctx.moveTo(cx-fw*.3,top.y+fw*(.34+i*.11));ctx.quadraticCurveTo(cx,top.y+fw*(.4+i*.11),cx+fw*.3,top.y+fw*(.34+i*.11));ctx.stroke()}}
+ if(disguise==='younger'){ctx.save();ctx.beginPath();ctx.ellipse(cx,(top.y+chin.y)/2,fw*.52,(chin.y-top.y)*.55,0,0,7);ctx.clip();
+  ctx.filter='blur(7px) brightness(1.12) saturate(1.15)';drawVideo(ctx,W,H);ctx.filter='none';ctx.restore();
+  ctx.fillStyle='rgba(255,140,170,.35)';[lc,rc].forEach(c=>{ctx.beginPath();ctx.arc(c.x+(cx-c.x)*.35,mouth.y-fw*.16,fw*.13,0,7);ctx.fill()})}
+ ctx.restore();
+ ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(0,H-46,W,46);ctx.fillStyle='#fff';
+ ctx.font='bold 24px system-ui';ctx.textAlign='center';ctx.fillText('digitally altered',W/2,H-15)}
 function frame(t){if(!stream)return;
  if(mode==='live')drawVideo(ctx,W,H);
  else if(mode==='black'){ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);ctx.fillStyle='#8ef5c8';ctx.font='bold 44px system-ui';ctx.textAlign='center';
@@ -117,6 +174,7 @@ function frame(t){if(!stream)return;
   if(mode==='ghost'){drawVideo(ctx,W,H);masked(c=>c.drawImage(bgC,0,0))}
   else if(mode==='bg'){scene();masked(c=>drawVideo(c,W,H))}
   else if(mode==='blur'){drawVideo(ctx,W,H);masked(c=>{c.filter='blur(22px) saturate(1.2)';drawVideo(c,W,H);c.filter='none'})}}
+ if(mode!=='black'&&mode!=='avatar'){pumpMesh();drawDisguise()}
  requestAnimationFrame(frame)}
 const names={live:'● LIVE',ghost:'👻 GHOST — invisible',black:'⬛ BLACK — private',bg:'🏙 BACKGROUND',avatar:'🎭 AVATAR',blur:'🌫 BLURRED'};
 function setMode(m){mode=m;pill.textContent=names[m];
@@ -133,12 +191,30 @@ document.getElementById('capBtn').onclick=captureBg;
 document.getElementById('flipBtn').onclick=async()=>{facing=facing==='user'?'environment':'user';hasBg=false;if(stream)stream.getTracks().forEach(t=>t.stop());start()};
 out.ondblclick=()=>setMode(mode==='ghost'?'live':'ghost');
 let lastTap=0;out.addEventListener('touchend',()=>{const n=Date.now();if(n-lastTap<350)setMode(mode==='ghost'?'live':'ghost');lastTap=n});
+function applyVoice(){if(!voiceNodes||!voiceNodes.filt)return;const f=voiceNodes.filt;
+ f.type='allpass';f.frequency.value=1000;
+ if(voiceMode===1){f.type='lowpass';f.frequency.value=650}
+ if(voiceMode===2){f.type='highpass';f.frequency.value=900}
+ if(voiceMode===3){f.type='bandpass';f.frequency.value=1100;f.Q.value=6}}
+const voiceNames=['Normal','Deep','Bright','Robot'];
+document.getElementById('voiceBtn').onclick=function(){voiceMode=(voiceMode+1)%4;applyVoice();
+ this.textContent='🎙 Voice: '+voiceNames[voiceMode];
+ say('Voice effect: <b>'+voiceNames[voiceMode]+'</b>. It is baked into Record proof clips — use headphones so it does not feed back.')};
+const sceneNames=['City','Beach','Space','Office'];
+document.getElementById('sceneBtn').onclick=function(){sceneIdx=(sceneIdx+1)%4;
+ this.textContent='🏙 Scene: '+sceneNames[sceneIdx];if(mode!=='bg')setMode('bg');
+ say('Environment: <b>'+sceneNames[sceneIdx]+'</b>. Capture empty room first if your room is still showing.')};
+document.querySelectorAll('[data-dis]').forEach(b=>b.onclick=()=>{
+ disguise=b.dataset.dis;initMesh();
+ document.querySelectorAll('[data-dis]').forEach(x=>x.classList.toggle('on',x===b));
+ say(disguise==='none'?'Disguise off — that is really you.':
+  '🎭 <b>'+b.textContent.trim()+'</b> on. It tracks your face — turn your head, talk, move. Labelled digitally altered, never somebody else.')});
 document.getElementById('shareBtn').onclick=async()=>{const u=location.href;
  try{await navigator.clipboard.writeText(u);say('Link copied: '+u)}catch(e){say(u)}};
 document.getElementById('recBtn').onclick=function(){
  if(rec&&rec.state==='recording'){rec.stop();return}
  if(!stream){say('Start the camera first.');return}
- const cs=out.captureStream(30);stream.getAudioTracks().forEach(t=>cs.addTrack(t));
+ const cs=out.captureStream(30);(audioDest?audioDest.stream.getAudioTracks():stream.getAudioTracks()).forEach(t=>cs.addTrack(t));
  chunks=[];rec=new MediaRecorder(cs);rec.ondataavailable=e=>chunks.push(e.data);
  rec.onstop=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(chunks,{type:'video/webm'}));
   a.download='ghost-mode-proof.webm';a.click();this.textContent='⏺ Record proof';say('Proof clip downloaded ✅ That is exactly what the other side sees.')};
