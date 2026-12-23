@@ -25,13 +25,14 @@ button.ghostbtn{background:#eef2ff;color:#0a0f1e}
 .small{font-size:13px;color:#93a0c4;line-height:1.5;margin-top:14px}
 video#vid{display:none}
 </style></head><body>
-<header><h1>👻 GHOST <span>MODE</span></h1><div class="badge">v3 · CALLS LIVE</div></header>
+<header><h1>👻 GHOST <span>MODE</span></h1><div class="badge">v4 · EASY TEST</div></header>
 <main>
 <div class="stage"><canvas id="out" width="720" height="960"></canvas>
 <video id="remote" playsinline autoplay style="display:none;position:absolute;right:12px;bottom:12px;width:34%;border-radius:14px;border:2px solid #8ef5c8;z-index:3"></video>
 <div class="pill" id="modePill">● LIVE</div><div class="mic" id="micPill">🎙 —</div></div>
 <p id="status">Tap Start camera. Then step out of frame, tap <b>Capture empty room</b>, step back in, and tap <b>Ghost</b> — you disappear, the call keeps going.</p>
 <button class="big" id="startBtn">📷 Start camera</button>
+<button class="big" id="capBtn" style="background:#8ef5c8">📸 Capture empty room</button>
 <div class="grid">
 <button data-mode="live" class="on">● Live</button>
 <button data-mode="ghost" class="ghostbtn">👻 Ghost</button>
@@ -59,7 +60,6 @@ video#vid{display:none}
 </div>
 <label class="small" style="display:block;margin-top:12px">Ghost sensitivity <input id="sens" type="range" min="30" max="160" value="70" style="width:55%;vertical-align:middle"></label>
 <div class="row">
-<button id="capBtn">📸 Capture empty room</button>
 <button id="flipBtn">🔄 Flip camera</button>
 <button id="recBtn">⏺ Record proof</button>
 <button id="shareBtn">🔗 Copy link</button>
@@ -203,7 +203,7 @@ function setMode(m){mode=m;pill.textContent=names[m];
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
 document.getElementById('startBtn').onclick=start;
 document.getElementById('capBtn').onclick=function(){if(!stream){say('Start the camera first.');return}
- let n=3;say('Step out of frame… capturing in <b>'+n+'</b>');const iv=setInterval(()=>{n--;
+ window.scrollTo({top:0,behavior:'smooth'});let n=3;say('Step out of frame… capturing in <b>'+n+'</b>');const iv=setInterval(()=>{n--;
   if(n>0)say('Step out of frame… capturing in <b>'+n+'</b>');else{clearInterval(iv);captureBg()}},1000)};
 document.getElementById('flipBtn').onclick=async()=>{facing=facing==='user'?'environment':'user';hasBg=false;if(stream)stream.getTracks().forEach(t=>t.stop());start()};
 out.ondblclick=()=>setMode(mode==='ghost'?'live':'ghost');
