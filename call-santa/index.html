@@ -209,7 +209,9 @@ svg.santa .steam{opacity:.75;animation:steam 2.2s ease-in-out infinite}
   transition:opacity .12s linear;filter:blur(.35px)}
 .santa-mouth::after{content:"";position:absolute;left:24%;right:24%;bottom:7%;height:34%;
   border-radius:50%;background:radial-gradient(ellipse at 50% 60%,#e77a7a,#a83a44 75%);opacity:.85}
-#callScene.speaking .santa-mouth{opacity:.95}
+/* Fake mouth graphic REMOVED 2026-12-24: it sat on his nose/mustache
+   (Jared phone test). Real video mouth + beard move on their own. */
+.santa-mouth{display:none!important}
 /* No CSS motion on the video itself: scaling a full-screen video every
    frame is exactly what makes a low-end phone stutter and chop audio. */
 .santa-photo::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
@@ -476,6 +478,7 @@ body.tab-hidden *,body.tab-hidden *::before,body.tab-hidden *::after{animation-p
       <h3>★ Santa's big book</h3>
       <ul id="notesList"></ul>
     </div>
+    <button class="btn btn-gold" id="micFixBtn" style="display:none;width:100%;margin:0 0 10px;font-size:20px;min-height:60px">🎤 Tap to allow microphone</button>
     <button class="btn btn-gold" id="hearBtn" style="display:none;width:100%;margin:0 0 10px;font-size:20px;min-height:60px">🔊 Tap here to hear Santa</button>
     <div id="caption" aria-live="polite">
       <div id="heardLine"></div>
@@ -1001,7 +1004,7 @@ function micAlertCaption(msg){
   var h=$("heardLine");
   h.textContent=msg;h.classList.add("on","alert");h.dataset.kind="alert";
 }
-function clearMicAlert(){
+function clearMicAlert(){ if(typeof hideMicFixBtn==="function")hideMicFixBtn();
   var h=$("heardLine");
   if(h.dataset.kind!=="alert")return;
   h.textContent="";h.classList.remove("on","alert");h.dataset.kind="";
@@ -2035,7 +2038,8 @@ function armCallVideo(){
   setTimeout(go,2800);
 }
 function startCall(limitSeconds,label){
-  unlockSantaVoice(); /* inside the tap: later lines may play freely */
+  unlockSantaVoice();
+  requestMicInTap(); /* mic permission MUST come from this tap gesture */ /* inside the tap: later lines may play freely */
   var p=profile();
   memory=freshMemory();
   memory.name=p.name; memory.age=p.age;
@@ -3887,12 +3891,34 @@ function pauseEarForSanta(){
   }
   rec=null;activeMic=null;listening=false;micStarting=false;
 }
+/* Mic permission from a real tap. Android Chrome silently blocks
+   recognition/getUserMedia started from timers (after greeting),
+   which looked like "GitHub blocked the microphone". Ask inside
+   the call-start tap, release track at once; recognition opens
+   later with permission already granted. */
+var micGranted=false;
+function requestMicInTap(){
+  if(micGranted||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return;
+  try{
+    navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+      micGranted=true;
+      stream.getTracks().forEach(function(tr){tr.stop()});
+    }).catch(function(){micGranted=false});
+  }catch(e){}
+}
+function showMicFixBtn(){
+  var b=$("micFixBtn"); if(b)b.style.display="block";
+  /* typed fallback open so call still works with no mic */
+  var tr=$("talkRow"); if(tr&&!tr.classList.contains("open"))setTalkRow(true);
+}
+function hideMicFixBtn(){var b=$("micFixBtn"); if(b)b.style.display="none"}
 function showMicProblem(kind){
   /* One plain instruction, shown once, in the subtitle pill — Santa's
      caption stays, his face stays clear, and we stop pretending. */
   if(kind==="blocked"){handsFree.micDenied=true;micAlertCaption(MIC_BLOCKED_MSG)}
   else{handsFree.micUnavailable=true;micAlertCaption(MIC_UNAVAILABLE_MSG)}
   setSantaState("Mic unavailable here");
+  showMicFixBtn();
   updateEarUI();
   if(kind!=="blocked")scheduleEarRetry();
 }
@@ -3984,9 +4010,9 @@ function santaFinishedSpeaking(){
      exact lie is what left a caller talking to a silent Santa.
      A dead or off mic re-shows its plain instruction instead. */
   if(handsFree.micDenied){
-    micAlertCaption(MIC_BLOCKED_MSG);setSantaState("Mic unavailable here");
+    micAlertCaption(MIC_BLOCKED_MSG);setSantaState("Mic unavailable here");showMicFixBtn();
   }else if(handsFree.micBroken||handsFree.micUnavailable){
-    micAlertCaption(MIC_UNAVAILABLE_MSG);setSantaState("Mic unavailable here");
+    micAlertCaption(MIC_UNAVAILABLE_MSG);setSantaState("Mic unavailable here");showMicFixBtn();
   }else if(call.on&&!handsFree.mic){
     micAlertCaption("🎤 Mic off. Tap the mic button to turn it back on — or tap the keyboard button below to type.");
     setSantaState("Mic off");
@@ -4366,6 +4392,27 @@ function startEarSession(){
 }
 /* Mic button = off/on toggle only. Off mid-sentence still sends the
    words already heard; on again restarts the ear at once. */
+/* Big retry: this tap IS the gesture Android needs. Ask mic,
+   then restart recognition fresh. */
+$("micFixBtn").onclick=function(){
+  handsFree.mic=true;handsFree.micDenied=false;handsFree.micBroken=false;handsFree.micUnavailable=false;
+  ear.gumTried=false;ear.failures=0;ear.captureRetries=0;ear.quickCycles=0;
+  clearMicAlert();hideMicFixBtn();
+  var go=function(){
+    ear.mode=scene.classList.contains("speaking")?"speaking":"listening";
+    if(ear.mode==="listening"){listeningCaption();setSantaState("\uD83C\uDFA4 Listening")}
+    updateEarUI();restartEarSoon(400);
+  };
+  if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
+    navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+      micGranted=true;stream.getTracks().forEach(function(tr){tr.stop()});
+      ear.lastAbortAt=Date.now();go();
+    }).catch(function(){
+      micAlertCaption("\uD83C\uDFA4 Still blocked. Tap the lock icon in Chrome's address bar \u2192 Permissions \u2192 Microphone \u2192 Allow, then tap the gold button again \u2014 or type below.");
+      showMicFixBtn();updateEarUI();
+    });
+  }else go();
+};
 $("micBtn").onclick=function(){
   /* While Santa talks the mic button means "my turn": he stops at
      once and listens. Talking over him does the same thing. */
@@ -4394,6 +4441,7 @@ $("micBtn").onclick=function(){
   if(ear.retryTimer){clearTimeout(ear.retryTimer);ear.retryTimer=null}
   clearMicAlert();
   if(!Rec||window.isSecureContext===false){showMicProblem("unavailable");return}
+  requestMicInTap();
   ear.mode=scene.classList.contains("speaking")?"speaking":"listening";
   listeningCaption();
   ensureEar();
