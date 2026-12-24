@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>EdgeImage — AI Picture Studio</title>
+<meta name="theme-color" content="#0b0e14">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:#0b0e14;color:#eef2f7;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:hidden}
+header{position:sticky;top:0;z-index:20;background:rgba(11,14,20,.92);backdrop-filter:blur(8px);padding:14px 16px 10px;border-bottom:1px solid #1d2534}
+.logo{font-size:26px;font-weight:900;letter-spacing:.5px}
+.logo span{color:#22d3ee}
+.tag{font-size:13px;color:#94a3b8;margin-top:2px}
+main{padding:14px 14px 90px;max-width:760px;margin:0 auto}
+label{font-size:13px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.6px;display:block;margin:18px 0 8px}
+textarea{width:100%;min-height:96px;background:#131a26;border:2px solid #243146;border-radius:14px;color:#fff;font-size:17px;padding:14px;resize:vertical}
+textarea:focus{outline:none;border-color:#22d3ee}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:#131a26;border:2px solid #243146;color:#cbd5e1;border-radius:999px;padding:11px 16px;font-size:15px;font-weight:700;min-height:46px;cursor:pointer}
+.chip.on{background:#22d3ee;border-color:#22d3ee;color:#06202a}
+.bigbtn{width:100%;min-height:62px;border:none;border-radius:16px;font-size:20px;font-weight:900;cursor:pointer;margin-top:18px}
+#genBtn{background:linear-gradient(135deg,#22d3ee,#818cf8);color:#06121c}
+#genBtn:disabled{opacity:.55}
+.row{display:flex;gap:10px}
+.row>*{flex:1}
+.btn{background:#1a2334;border:2px solid #2b3a55;color:#e2e8f0;border-radius:14px;min-height:52px;font-size:16px;font-weight:800;cursor:pointer;padding:10px}
+.btn:active{background:#243146}
+#surpriseBtn{margin-top:10px}
+.stage{margin-top:18px;background:#0f1520;border:2px dashed #243146;border-radius:18px;min-height:280px;display:flex;align-items:center;justify-content:center;text-align:center;padding:14px;color:#64748b;font-size:16px}
+.stage img{max-width:100%;border-radius:12px;display:block}
+.spin{width:52px;height:52px;border:6px solid #243146;border-top-color:#22d3ee;border-radius:50%;margin:0 auto 14px;animation:sp 0.9s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.meta{font-size:14px;color:#94a3b8;margin-top:10px;word-break:break-word}
+.err{background:#3b1220;border:2px solid #9f1239;color:#fecdd3;border-radius:14px;padding:14px;margin-top:14px;font-size:15px;display:none}
+h2{font-size:20px;margin:30px 0 4px}
+.note{font-size:14px;color:#94a3b8;line-height:1.5}
+input[type=range]{width:100%;height:40px;accent-color:#22d3ee}
+input[type=text]{width:100%;background:#131a26;border:2px solid #243146;border-radius:12px;color:#fff;font-size:16px;padding:13px}
+canvas#editCanvas{max-width:100%;border-radius:12px;display:none;margin-top:12px;background:#000}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.grid figure{margin:0;position:relative}
+.grid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block;background:#131a26}
+.grid button{position:absolute;top:4px;right:4px;width:34px;height:34px;border-radius:50%;border:none;background:rgba(0,0,0,.7);color:#fff;font-size:16px;cursor:pointer}
+.grid figcaption{font-size:11px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+footer{font-size:13px;color:#475569;text-align:center;padding:24px 14px 40px;line-height:1.6}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">EDGE<span>IMAGE</span></div>
+  <div class="tag">AI Picture Studio — type it, see it, save it. Free.</div>
+</header>
+<main>
+  <label for="prompt">What picture do you want?</label>
+  <textarea id="prompt" placeholder="Example: a black motorcycle on a Las Vegas street at night, neon lights, rain"></textarea>
+  <button class="btn" id="surpriseBtn" style="width:100%">🎲 Surprise me with an idea</button>
+
+  <label>Style</label>
+  <div class="chips" id="styles"></div>
+
+  <label>Size</label>
+  <div class="chips" id="sizes"></div>
+
+  <label>AI model</label>
+  <div class="chips" id="models"></div>
+  <div class="note" id="modelNote"></div>
+
+  <button class="bigbtn" id="genBtn">✨ Generate Picture</button>
+  <div class="err" id="err"></div>
+
+  <div class="stage" id="stage">Your picture will show up here.</div>
+  <div class="meta" id="meta"></div>
+
+  <div class="row" style="margin-top:12px">
+    <button class="btn" id="saveBtn">⬇️ Save</button>
+    <button class="btn" id="againBtn">🔁 New version</button>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <button class="btn" id="copyBtn">📋 Copy prompt</button>
+    <button class="btn" id="fullBtn">🔍 Full size</button>
+  </div>
+
+  <h2>📷 Edit a photo</h2>
+  <p class="note">Upload a photo from your phone and fix it up right here — brightness, color, black &amp; white, rotate, square crop, words on top. These edits happen on your phone (filters, not AI). AI re-making of an uploaded photo needs a paid GPU key, so that part isn't free — everything below is.</p>
+  <label class="btn" style="display:flex;align-items:center;justify-content:center;margin-top:6px">📂 Upload a photo
+    <input type="file" id="upload" accept="image/*" hidden>
+  </label>
+  <canvas id="editCanvas"></canvas>
+  <div id="editTools" style="display:none">
+    <label>Brightness</label><input type="range" id="br" min="40" max="180" value="100">
+    <label>Contrast</label><input type="range" id="ct" min="40" max="180" value="100">
+    <label>Color</label><input type="range" id="sat" min="0" max="220" value="100">
+    <div class="row">
+      <button class="btn" id="bwBtn">⚫ Black &amp; white</button>
+      <button class="btn" id="rotBtn">↻ Rotate</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn" id="sqBtn">⬛ Square crop</button>
+      <button class="btn" id="resetBtn">↩️ Reset</button>
+    </div>
+    <label>Words on the picture</label>
+    <input type="text" id="overlay" placeholder="Type words, they go on the bottom">
+    <button class="bigbtn" id="saveEditBtn" style="background:#22d3ee;color:#06202a">⬇️ Save edited photo</button>
+  </div>
+
+  <h2>🖼️ Your pictures</h2>
+  <p class="note">Saved on this phone. Tap one to load it back up.</p>
+  <div class="grid" id="history"></div>
+</main>
+<footer>EdgeImage runs on a free AI picture service (Pollinations).<br>Free means sometimes there's a short line — if a picture fails, tap Generate again.<br>Made for Jared.</footer>
+
+<script>
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var STYLES=[
+ ["None",""],["Photoreal","ultra photorealistic, sharp detail, natural light"],
+ ["Cinematic","cinematic film still, dramatic lighting, movie scene"],
+ ["Anime","anime style, vibrant, clean lines"],["Cartoon","bold cartoon style, fun colors"],
+ ["Logo","clean logo design, simple, centered, plain background"],
+ ["Tattoo","tattoo design, bold black linework, white background"],
+ ["Poster","movie poster art, dramatic composition"],["3D","3D render, Pixar style, soft lighting"],
+ ["Painting","oil painting, rich brushstrokes"],["Neon","neon glow, cyberpunk, night"]
+];
+var SIZES=[["Square",1024,1024],["Portrait 📱",768,1344],["Wide",1344,768]];
+var MODELS=[
+ ["Fast (Sana)","sana","Fast and reliable — a few seconds. Best for everyday pictures."],
+ ["Best quality (FLUX)","flux","FLUX quality. Free line can be long — if it's busy, EdgeImage falls back to Fast automatically."]
+];
+var style=STYLES[1],size=SIZES[0],model=MODELS[0];
+var current=null,busy=false;
+function chips(el,items,get,set){
+  el.innerHTML="";
+  items.forEach(function(it){
+    var b=document.createElement("button");b.className="chip"+(get()===it?" on":"");b.textContent=it[0];
+    b.onclick=function(){set(it);chips(el,items,get,set)};el.appendChild(b);
+  });
+}
+function drawChips(){
+  chips($("styles"),STYLES,function(){return style},function(v){style=v});
+  chips($("sizes"),SIZES,function(){return size},function(v){size=v});
+  chips($("models"),MODELS,function(){return model},function(v){model=v;$("modelNote").textContent=v[2]});
+  $("modelNote").textContent=model[2];
+}
+drawChips();
+var IDEAS=[
+ "a black Harley motorcycle parked outside a Las Vegas casino at night, neon signs, wet street",
+ "a bald eagle flying over snowy mountains at sunrise, dramatic clouds",
+ "a cozy cabin in the woods with smoke from the chimney, snow falling, warm windows",
+ "a futuristic city street with flying cars and hologram billboards, rain",
+ "a lion king portrait with a golden crown, studio lighting",
+ "a classic muscle car doing a burnout, smoke, sunset desert road",
+ "a lighthouse in a storm, huge waves, lightning in the sky",
+ "a robot chef cooking in a fancy kitchen, steam and sparks",
+ "a peaceful lake cabin dock at dawn, mist over the water, mountains behind",
+ "a space astronaut riding a horse on Mars, red dust, Earth in the sky",
+ "a tattoo design of a wolf head with roses, bold linework",
+ "a logo for a motorcycle repair shop, skull and wrenches, orange and black",
+ "a Philadelphia street in autumn, row homes, golden leaves, evening light",
+ "a dragon sleeping on a pile of gold coins in a cave, torchlight",
+ "a surfer riding a giant turquoise wave at golden hour"
+];
+$("surpriseBtn").onclick=function(){
+  $("prompt").value=IDEAS[Math.floor(Math.random()*IDEAS.length)];
+  window.scrollTo({top:0,behavior:"smooth"});
+};
+function buildUrl(prompt,seed,m){
+  var full=prompt+(style[1]?(", "+style[1]):"");
+  return "https://image.pollinations.ai/prompt/"+encodeURIComponent(full)+
+    "?width="+size[1]+"&height="+size[2]+"&seed="+seed+"&model="+m+"&nologo=true";
+}
+function showErr(msg){var e=$("err");e.textContent=msg;e.style.display=msg?"block":"none"}
+function generate(newSeed){
+  var prompt=$("prompt").value.trim();
+  if(!prompt){showErr("Type what picture you want first — or tap Surprise me.");return}
+  if(busy)return;busy=true;showErr("");
+  var seed=newSeed?Math.floor(Math.random()*999999):(current&&current.prompt===prompt?current.seed:Math.floor(Math.random()*999999));
+  var btn=$("genBtn");btn.disabled=true;btn.textContent="🎨 Making your picture…";
+  $("stage").innerHTML='<div><div class="spin"></div>Making it… free AI can take 5–45 seconds.<br>Hang tight, Jared.</div>';
+  var started=Date.now();
+  function attempt(m,isFallback){
+    var url=buildUrl(prompt,seed,m);
+    fetch(url).then(function(r){
+      if(!r.ok)throw new Error("busy "+r.status);
+      return r.blob();
+    }).then(function(blob){
+      if(blob.size<2000||blob.type.indexOf("image")!==0)throw new Error("bad image");
+      var obj=URL.createObjectURL(blob);
+      current={prompt:prompt,seed:seed,url:url,blobUrl:obj,model:m,style:style[0],size:size[0]};
+      $("stage").innerHTML="";var img=document.createElement("img");img.src=obj;img.alt=prompt;$("stage").appendChild(img);
+      var secs=Math.round((Date.now()-started)/1000);
+      $("meta").textContent="“"+prompt+"” • "+style[0]+" • "+size[0]+" • seed "+seed+" • "+secs+"s"+(isFallback?" • FLUX line was busy, made with Fast instead":"");
+      saveHistory(current);done();
+    }).catch(function(e){
+      if(m==="flux"&&!isFallback){attempt("sana",true);return}
+      showErr("The free AI line is busy right now. Wait a few seconds and tap Generate again — it usually goes through.");
+      $("stage").textContent="No picture yet — tap Generate again.";
+      done();
+    });
+  }
+  function done(){busy=false;btn.disabled=false;btn.textContent="✨ Generate Picture"}
+  attempt(model[1],false);
+}
+$("genBtn").onclick=function(){generate(false)};
+$("againBtn").onclick=function(){generate(true)};
+function downloadBlob(blob,name){
+  var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.appendChild(a);a.click();setTimeout(function(){a.remove()},400);
+}
+$("saveBtn").onclick=function(){
+  if(!current){showErr("Make a picture first, then Save.");return}
+  fetch(current.url).then(function(r){return r.blob()}).then(function(b){
+    downloadBlob(b,"edgeimage-"+current.seed+".jpg");
+  }).catch(function(){window.open(current.url,"_blank")});
+};
+$("fullBtn").onclick=function(){
+  if(!current){showErr("Make a picture first.");return}
+  window.open(current.url,"_blank");
+};
+$("copyBtn").onclick=function(){
+  var t=$("prompt").value.trim();if(!t)return;
+  if(navigator.clipboard)navigator.clipboard.writeText(t).then(function(){$("copyBtn").textContent="✅ Copied!";setTimeout(function(){$("copyBtn").textContent="📋 Copy prompt"},1500)});
+};
+/* history */
+var HKEY="edgeimage-history";
+function getHist(){try{return JSON.parse(localStorage.getItem(HKEY)||"[]")}catch(e){return[]}}
+function saveHistory(c){
+  var h=getHist().filter(function(x){return x.url!==c.url});
+  h.unshift({prompt:c.prompt,seed:c.seed,url:c.url,model:c.model});
+  localStorage.setItem(HKEY,JSON.stringify(h.slice(0,60)));drawHist();
+}
+function drawHist(){
+  var h=getHist(),g=$("history");g.innerHTML="";
+  if(!h.length){g.innerHTML='<p class="note">Nothing yet — your generated pictures land here.</p>';return}
+  h.forEach(function(item,i){
+    var f=document.createElement("figure");
+    var img=document.createElement("img");img.loading="lazy";img.src=item.url;img.alt=item.prompt;
+    img.onclick=function(){
+      current={prompt:item.prompt,seed:item.seed,url:item.url,model:item.model};
+      $("prompt").value=item.prompt;
+      $("stage").innerHTML="";var big=document.createElement("img");big.src=item.url;$("stage").appendChild(big);
+      $("meta").textContent="“"+item.prompt+"” • seed "+item.seed;
+      window.scrollTo({top:0,behavior:"smooth"});
+    };
+    var del=document.createElement("button");del.textContent="✕";del.title="Delete";
+    del.onclick=function(ev){ev.stopPropagation();var hh=getHist();hh.splice(i,1);localStorage.setItem(HKEY,JSON.stringify(hh));drawHist()};
+    var cap=document.createElement("figcaption");cap.textContent=item.prompt;
+    f.appendChild(img);f.appendChild(del);f.appendChild(cap);g.appendChild(f);
+  });
+}
+drawHist();
+/* photo edit (on-phone filters) */
+var editImg=null,rot=0,square=false,bw=false;
+$("upload").addEventListener("change",function(ev){
+  var file=ev.target.files[0];if(!file)return;
+  var img=new Image();
+  img.onload=function(){editImg=img;rot=0;square=false;bw=false;
+    $("br").value=100;$("ct").value=100;$("sat").value=100;$("overlay").value="";
+    $("editTools").style.display="block";drawEdit()};
+  img.src=URL.createObjectURL(file);
+});
+function drawEdit(){
+  if(!editImg)return;
+  var c=$("editCanvas"),ctx=c.getContext("2d");
+  var w=editImg.naturalWidth,h=editImg.naturalHeight;
+  var scale=Math.min(1,1600/Math.max(w,h));w=Math.round(w*scale);h=Math.round(h*scale);
+  var swap=(rot%180!==0);
+  c.width=swap?h:w;c.height=swap?w:h;
+  if(square){var s=Math.min(c.width,c.height);c.width=s;c.height=s}
+  ctx.save();
+  ctx.filter="brightness("+$("br").value+"%) contrast("+$("ct").value+"%) saturate("+(bw?0:$("sat").value)+"%)";
+  ctx.translate(c.width/2,c.height/2);ctx.rotate(rot*Math.PI/180);
+  var dw=swap?c.height:c.width,dh=swap?c.width:c.height;
+  if(square){var side=Math.min(w,h);ctx.drawImage(editImg,(w-side)/2,(h-side)/2,side,side,-dw/2,-dh/2,dw,dh)}
+  else ctx.drawImage(editImg,-dw/2,-dh/2,dw,dh);
+  ctx.restore();
+  var words=$("overlay").value.trim();
+  if(words){
+    var fs=Math.max(22,Math.round(c.width/14));
+    ctx.font="900 "+fs+"px system-ui,sans-serif";ctx.textAlign="center";
+    ctx.lineWidth=Math.max(4,fs/7);ctx.strokeStyle="rgba(0,0,0,.85)";ctx.fillStyle="#fff";
+    var y=c.height-fs*0.7;
+    ctx.strokeText(words,c.width/2,y,c.width-20);ctx.fillText(words,c.width/2,y,c.width-20);
+  }
+  c.style.display="block";
+}
+["br","ct","sat"].forEach(function(id){$(id).addEventListener("input",drawEdit)});
+$("overlay").addEventListener("input",drawEdit);
+$("bwBtn").onclick=function(){bw=!bw;drawEdit()};
+$("rotBtn").onclick=function(){rot=(rot+90)%360;drawEdit()};
+$("sqBtn").onclick=function(){square=!square;drawEdit()};
+$("resetBtn").onclick=function(){rot=0;square=false;bw=false;$("br").value=100;$("ct").value=100;$("sat").value=100;$("overlay").value="";drawEdit()};
+$("saveEditBtn").onclick=function(){
+  var c=$("editCanvas");if(!editImg)return;
+  c.toBlob(function(b){if(b)downloadBlob(b,"edgeimage-edit.jpg")},"image/jpeg",0.92);
+};
+</script>
+</body>
+</html>
