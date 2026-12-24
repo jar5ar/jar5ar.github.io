@@ -95,7 +95,7 @@ footer{font-size:13px;color:#7d6aa8;text-align:center;padding:24px 14px 40px;lin
 <!-- VIDEO -->
 <section class="panel" id="panel-vid">
   <h2 style="margin-top:4px">🎬 Make a video</h2>
-  <p class="note">EdgeMage paints an AI picture, then animates it into a real video file on your phone — zoom, pan, words on top. That's <b>motion video from an AI picture</b>, not a Hollywood AI movie. Free, no watermark.</p>
+  <p class="note">EdgeMage paints an AI picture, then animates it into a real video file on your phone — zoom, pan, words on top. That's <b>motion video from an AI picture</b>, not a Hollywood AI movie — true AI movie generators cost real money per clip, this is the best free version. No watermark.</p>
   <label for="vidPrompt">What should the video show?</label>
   <textarea id="vidPrompt" placeholder="Example: a black motorcycle outside a Las Vegas casino at night, neon, rain"></textarea>
   <button class="btn" id="vidSurprise" style="width:100%;margin-top:10px">🎲 Surprise me</button>
@@ -105,6 +105,8 @@ footer{font-size:13px;color:#7d6aa8;text-align:center;padding:24px 14px 40px;lin
   </label>
   <div class="note" id="vidSrcNote" style="margin-top:8px">No photo uploaded — EdgeMage will paint one from your words.</div>
   <label>Camera motion</label><div class="chips" id="motions"></div>
+  <label>Movie look</label><div class="chips" id="looks"></div>
+  <label>Black bars (letterbox)</label><div class="chips" id="bars"></div>
   <label>Length</label><div class="chips" id="durations"></div>
   <label>Shape</label><div class="chips" id="vidSizes"></div>
   <label>Words on the video (optional)</label>
@@ -393,15 +395,19 @@ function drawHist(){
 drawHist();
 
 /* ---------- VIDEO (motion video recorded on-phone) ---------- */
-var MOTIONS=[["🔍 Zoom in","zoomin"],["🔎 Zoom out","zoomout"],["↔️ Pan across","pan"],["💓 Pulse","pulse"],["🌀 Slow spin","spin"],["🌊 Drift up","drift"]];
+var MOTIONS=[["🌀 Parallax depth","parallax"],["🔍 Zoom in","zoomin"],["🔎 Zoom out","zoomout"],["↔️ Pan across","pan"],["💓 Pulse","pulse"],["🌀 Slow spin","spin"],["🌊 Drift up","drift"]];
 var DURATIONS=[["5 seconds",5],["10 seconds",10]];
 var VIDSIZES=[["Portrait 📱",720,1280],["Square",960,960],["Wide",1280,720]];
-var motion=MOTIONS[0],duration=DURATIONS[0],vidSize=VIDSIZES[0];
+var LOOKS=[["🎬 Cinematic","cine"],["✨ Clean","clean"],["🌅 Warm","warm"],["🌙 Moody","moody"],["📼 Vintage","vintage"]];
+var BARS=[["🎞️ Bars on","on"],["Bars off","off"]];
+var motion=MOTIONS[0],duration=DURATIONS[0],vidSize=VIDSIZES[0],look=LOOKS[0],bars=BARS[0];
 var vidSource=null,vidBusy=false,lastVideo=null;
 function drawVidChips(){
   chips($("motions"),MOTIONS,function(){return motion},function(v){motion=v});
   chips($("durations"),DURATIONS,function(){return duration},function(v){duration=v});
   chips($("vidSizes"),VIDSIZES,function(){return vidSize},function(v){vidSize=v});
+  chips($("looks"),LOOKS,function(){return look},function(v){look=v});
+  chips($("bars"),BARS,function(){return bars},function(v){bars=v});
 }
 drawVidChips();
 $("vidUpload").addEventListener("change",function(ev){
@@ -423,7 +429,7 @@ function drawCover(ctx,img,W,H,scale,ox,oy,rot){
 }
 function frameTransform(kind,t,W,H){
   /* t 0..1, returns scale,ox,oy,rot */
-  var e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2; /* easeInOut */
+  var e=t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2; /* easeInOutCubic */
   switch(kind){
     case "zoomin":return[1.02+0.28*e,0,0,0];
     case "zoomout":return[1.32-0.28*e,0,0,0];
@@ -431,8 +437,30 @@ function frameTransform(kind,t,W,H){
     case "pulse":return[1.08+0.07*Math.sin(t*Math.PI*4),0,0,0];
     case "spin":return[1.35,0,0,(e-0.5)*0.22];
     case "drift":return[1.18,0,(0.5-e)*H*0.12,0];
+    case "parallax":return[1.10+0.16*e,(0.5-e)*W*0.05,(0.5-e)*H*0.03,0];
   }
   return[1.05,0,0,0];
+}
+var grainCv=null;
+function makeGrain(){
+  grainCv=document.createElement("canvas");grainCv.width=256;grainCv.height=256;
+  var g=grainCv.getContext("2d"),id=g.createImageData(256,256);
+  for(var i=0;i<id.data.length;i+=4){var v=Math.floor(Math.random()*255);id.data[i]=id.data[i+1]=id.data[i+2]=v;id.data[i+3]=255}
+  g.putImageData(id,0,0);
+}
+function lookFilter(){
+  switch(look[1]){
+    case "cine":return "contrast(1.12) saturate(1.15) brightness(0.98)";
+    case "warm":return "contrast(1.05) saturate(1.25) sepia(0.25) brightness(1.03)";
+    case "moody":return "contrast(1.2) saturate(0.75) brightness(0.88)";
+    case "vintage":return "contrast(0.95) saturate(0.8) sepia(0.45) brightness(1.02)";
+  }
+  return "none";
+}
+function grainAlpha(){return look[1]==="vintage"?0.14:look[1]==="clean"?0:0.06}
+function vidPromptSent(prompt){
+  if(PERSON_RE.test(prompt))return "RAW photograph of "+prompt.replace(/^(a |an |the )?(photo|photograph|picture|image) of /i,"")+REAL_SUFFIX+", cinematic film still";
+  return prompt+". Cinematic film still, dramatic lighting, ultra detailed, photorealistic, not cartoon";
 }
 function recordVideo(images,seconds,kind,text,onProgress){
   return new Promise(function(resolve,reject){
@@ -443,7 +471,7 @@ function recordVideo(images,seconds,kind,text,onProgress){
     var ctx=cv.getContext("2d");
     var stream=cv.captureStream(30);
     var rec;
-    try{rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:6000000}:{videoBitsPerSecond:6000000})}
+    try{rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:9000000}:{videoBitsPerSecond:9000000})}
     catch(e){reject(new Error("Video recording isn't supported here. Try Chrome."));return}
     var chunks=[];
     rec.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data)};
@@ -461,18 +489,49 @@ function recordVideo(images,seconds,kind,text,onProgress){
       var idx=Math.min(images.length-1,Math.floor(el/seg));
       var local=(el-idx*seg)/seg;
       ctx.fillStyle="#000";ctx.fillRect(0,0,W,H);
-      var tr=frameTransform(kind,local,W,H);
-      ctx.globalAlpha=1;
-      drawCover(ctx,images[idx],W,H,tr[0],tr[1],tr[2],tr[3]);
+      var swayX=Math.sin(el*0.9)*W*0.004,swayY=Math.cos(el*0.7)*H*0.003;
+      function drawScene(img,lt,alpha){
+        var tr=frameTransform(kind,lt,W,H);
+        ctx.globalAlpha=alpha;
+        try{ctx.filter=lookFilter()}catch(e){}
+        if(kind==="parallax"){
+          /* blurred background drifts one way, sharp picture the other = depth */
+          try{ctx.filter="blur(22px) brightness(0.65) saturate(1.2)"}catch(e){}
+          drawCover(ctx,img,W,H,1.45,-tr[1]*1.6,-tr[2]*1.6,0);
+          try{ctx.filter=lookFilter()}catch(e){}
+          ctx.save();
+          ctx.shadowColor="rgba(0,0,0,.65)";ctx.shadowBlur=50;
+          var iw=W*0.94,ih=H*0.94;
+          ctx.beginPath();
+          if(ctx.roundRect)ctx.roundRect((W-iw)/2+tr[1]+swayX,(H-ih)/2+tr[2]+swayY,iw,ih,26);else ctx.rect((W-iw)/2+tr[1],(H-ih)/2+tr[2],iw,ih);
+          ctx.clip();
+          drawCover(ctx,img,W,H,tr[0],tr[1]+swayX,tr[2]+swayY,0);
+          ctx.restore();
+        }else{
+          drawCover(ctx,img,W,H,tr[0],tr[1]+swayX,tr[2]+swayY,tr[3]);
+        }
+        try{ctx.filter="none"}catch(e){}
+        ctx.globalAlpha=1;
+      }
+      drawScene(images[idx],local,1);
       if(images.length>1&&idx<images.length-1){
         var fadeStart=seg-fade,segEl=el-idx*seg;
-        if(segEl>fadeStart){
-          var a=(segEl-fadeStart)/fade;
-          var tr2=frameTransform(kind,0,W,H);
-          ctx.globalAlpha=a;
-          drawCover(ctx,images[idx+1],W,H,tr2[0],tr2[1],tr2[2],tr2[3]);
-          ctx.globalAlpha=1;
-        }
+        if(segEl>fadeStart)drawScene(images[idx+1],0,(segEl-fadeStart)/fade);
+      }
+      /* vignette */
+      if(look[1]!=="clean"){
+        var vg=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*0.42,W/2,H/2,Math.max(W,H)*0.78);
+        vg.addColorStop(0,"rgba(0,0,0,0)");vg.addColorStop(1,"rgba(0,0,0,.5)");
+        ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+      }
+      /* film grain */
+      var ga=grainAlpha();
+      if(ga>0){
+        if(!grainCv)makeGrain();
+        ctx.save();ctx.globalAlpha=ga;ctx.globalCompositeOperation="overlay";
+        var gx=-Math.floor(Math.random()*128),gy=-Math.floor(Math.random()*128);
+        for(var yy=gy;yy<H;yy+=256)for(var xx=gx;xx<W;xx+=256)ctx.drawImage(grainCv,xx,yy);
+        ctx.restore();
       }
       /* vignette + text */
       var grad=ctx.createLinearGradient(0,H*0.72,0,H);
@@ -480,12 +539,20 @@ function recordVideo(images,seconds,kind,text,onProgress){
       ctx.fillStyle=grad;ctx.fillRect(0,H*0.72,W,H*0.28);
       if(text){
         var fs=Math.max(30,Math.round(W/13));
+        var tIn=Math.min(1,el/0.9),tOut=Math.min(1,Math.max(0,(seconds-el)/0.6));
+        var tA=Math.min(tIn,tOut),rise=(1-tIn)*(1-tIn)*46;
+        ctx.save();ctx.globalAlpha=tA;
         ctx.font="900 "+fs+"px system-ui,sans-serif";ctx.textAlign="center";
         ctx.lineWidth=Math.max(5,fs/7);ctx.strokeStyle="rgba(0,0,0,.85)";ctx.fillStyle="#fff";
-        ctx.strokeText(text,W/2,H-fs*0.9,W-30);ctx.fillText(text,W/2,H-fs*0.9,W-30);
+        ctx.strokeText(text,W/2,H-fs*1.5+rise,W-30);ctx.fillText(text,W/2,H-fs*1.5+rise,W-30);
+        ctx.restore();
+      }
+      if(bars[1]==="on"){
+        var bh=Math.round(H*0.075);
+        ctx.fillStyle="#000";ctx.fillRect(0,0,W,bh);ctx.fillRect(0,H-bh,W,bh);
       }
       ctx.font="700 "+Math.max(18,Math.round(W/34))+"px system-ui,sans-serif";ctx.textAlign="right";
-      ctx.fillStyle="rgba(255,255,255,.75)";ctx.fillText("EdgeMage 🪄",W-18,Math.max(30,W/22));
+      ctx.fillStyle="rgba(255,255,255,.75)";ctx.fillText("EdgeMage 🪄",W-18,Math.max(30,W/22)+(bars[1]==="on"?Math.round(H*0.075):0));
       if(onProgress)onProgress(el/seconds);
       requestAnimationFrame(frame);
     }
@@ -504,7 +571,7 @@ function finishVideo(res,label,started){
   $("vidStage").innerHTML="";
   var v=document.createElement("video");v.src=obj;v.controls=true;v.loop=true;v.playsInline=true;v.autoplay=true;v.muted=true;
   $("vidStage").appendChild(v);
-  $("vidMeta").innerHTML="✅ "+esc(label)+" • "+duration[1]+"s • "+motion[0]+" • "+vidSize[0]+" • "+
+  $("vidMeta").innerHTML="✅ "+esc(label)+" • "+duration[1]+"s • "+motion[0]+" • "+look[0]+" • "+vidSize[0]+" • "+
     (res.blob.size/1048576).toFixed(1)+" MB "+res.ext.toUpperCase()+" • made in "+Math.round((Date.now()-started)/1000)+"s"+
     "<br>Tap <b>⬇️ Save video</b> to keep it. Motion video from an AI picture — that's the free magic.";
   setProg(null);
@@ -537,7 +604,7 @@ $("vidBtn").onclick=function(){
     var seed=Math.floor(Math.random()*999999999);
     var w=vidSize[1]>=vidSize[2]?1024:768,h=vidSize[1]>=vidSize[2]?768:1024;
     if(vidSize[0]==="Square"){w=1024;h=1024}
-    getImg=aiImage(prompt+". Style: cinematic",w,h,seed,true,function(left){
+    getImg=aiImage(vidPromptSent(prompt),w,h,seed,!PERSON_RE.test(prompt),function(left){
       vidWaiting("Free AI line is busy (1 picture every 45 seconds).<br>Queued — painting in <b>"+left+"s</b>…");
     }).then(function(res){
       saveHistory({prompt:prompt,seed:seed,url:res.url,model:"video"},res.blob);
@@ -567,7 +634,7 @@ $("slideBtn").onclick=function(){
     }
     vidWaiting("Painting scene "+(i+1)+" of "+prompts.length+":<br><b>“"+esc(prompts[i])+"”</b><br>Free AI = 1 picture every ~45s. Leave this open.");
     var seed=Math.floor(Math.random()*999999999);
-    return aiImage(prompts[i]+". Style: cinematic",w,h,seed,true,function(left){
+    return aiImage(vidPromptSent(prompts[i]),w,h,seed,!PERSON_RE.test(prompts[i]),function(left){
       vidWaiting("Scene "+(i+1)+" queued — free AI line, painting in <b>"+left+"s</b>…");
     }).then(function(res){
       saveHistory({prompt:prompts[i],seed:seed,url:res.url,model:"slideshow"},res.blob);
