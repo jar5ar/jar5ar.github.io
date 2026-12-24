@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>EdgeMage — AI Image &amp; Video Generator</title>
+<meta name="theme-color" content="#12081f">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:#12081f;color:#f3efff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:hidden}
+body{background:radial-gradient(900px 500px at 80% -10%,#3b1470 0,transparent 60%),radial-gradient(700px 500px at -10% 30%,#063b3f 0,transparent 55%),#12081f;min-height:100vh}
+header{position:sticky;top:0;z-index:20;background:rgba(18,8,31,.92);backdrop-filter:blur(8px);padding:14px 16px 8px;border-bottom:1px solid #2e1a52}
+.logo{font-size:27px;font-weight:900;letter-spacing:.5px}
+.logo span{background:linear-gradient(90deg,#c084fc,#22d3ee);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tag{font-size:13px;color:#b8a8d9;margin-top:2px}
+.tabs{display:flex;gap:6px;padding:10px 0 4px}
+.tab{flex:1;background:#1d1038;border:2px solid #34205e;color:#cdbcf5;border-radius:12px;min-height:50px;font-size:14px;font-weight:800;cursor:pointer;padding:6px 2px}
+.tab.on{background:linear-gradient(135deg,#7c3aed,#0e7490);border-color:#a78bfa;color:#fff}
+main{padding:14px 14px 90px;max-width:760px;margin:0 auto}
+.panel{display:none}.panel.on{display:block}
+label{font-size:13px;font-weight:700;color:#b8a8d9;text-transform:uppercase;letter-spacing:.6px;display:block;margin:18px 0 8px}
+textarea{width:100%;min-height:92px;background:#1a0f33;border:2px solid #34205e;border-radius:14px;color:#fff;font-size:17px;padding:14px;resize:vertical}
+textarea:focus,input[type=text]:focus{outline:none;border-color:#a78bfa}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:#1a0f33;border:2px solid #34205e;color:#ddd2f7;border-radius:999px;padding:11px 15px;font-size:15px;font-weight:700;min-height:46px;cursor:pointer}
+.chip.on{background:#7c3aed;border-color:#a78bfa;color:#fff}
+.bigbtn{width:100%;min-height:62px;border:none;border-radius:16px;font-size:20px;font-weight:900;cursor:pointer;margin-top:18px;background:linear-gradient(135deg,#a855f7,#22d3ee);color:#12081f}
+.bigbtn:disabled{opacity:.55}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.btn{background:#221244;border:2px solid #3d2470;color:#ece5ff;border-radius:14px;min-height:52px;font-size:16px;font-weight:800;cursor:pointer;padding:10px}
+.btn:active{background:#2e1a52}
+.stage{margin-top:18px;background:rgba(16,8,34,.8);border:2px dashed #3d2470;border-radius:18px;min-height:260px;display:flex;align-items:center;justify-content:center;text-align:center;padding:14px;color:#9d8bc7;font-size:16px}
+.stage img,.stage video{max-width:100%;border-radius:12px;display:block;max-height:70vh}
+.spin{width:52px;height:52px;border:6px solid #34205e;border-top-color:#c084fc;border-radius:50%;margin:0 auto 14px;animation:sp .9s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.meta{font-size:14px;color:#b8a8d9;margin-top:10px;word-break:break-word;line-height:1.5}
+.err{background:#3b1220;border:2px solid #9f1239;color:#fecdd3;border-radius:14px;padding:14px;margin-top:14px;font-size:15px;display:none}
+h2{font-size:20px;margin:26px 0 4px}
+.note{font-size:14px;color:#b8a8d9;line-height:1.55}
+input[type=range]{width:100%;height:40px;accent-color:#a855f7}
+input[type=text]{width:100%;background:#1a0f33;border:2px solid #34205e;border-radius:12px;color:#fff;font-size:16px;padding:13px}
+canvas#editCanvas{max-width:100%;border-radius:12px;display:none;margin-top:12px;background:#000}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.grid figure{margin:0;position:relative}
+.grid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block;background:#1a0f33}
+.grid button{position:absolute;top:4px;right:4px;width:34px;height:34px;border-radius:50%;border:none;background:rgba(0,0,0,.7);color:#fff;font-size:16px;cursor:pointer}
+.grid figcaption{font-size:11px;color:#b8a8d9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+.prog{height:14px;background:#221244;border-radius:99px;overflow:hidden;margin-top:12px;display:none}
+.prog div{height:100%;width:0;background:linear-gradient(90deg,#a855f7,#22d3ee);transition:width .2s}
+footer{font-size:13px;color:#7d6aa8;text-align:center;padding:24px 14px 40px;line-height:1.6}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">EDGE<span>MAGE</span> 🪄</div>
+  <div class="tag">AI image &amp; video generator — type it, watch it move, save it. Free.</div>
+  <div class="tabs">
+    <button class="tab on" data-tab="pic">🖼️ Pictures</button>
+    <button class="tab" data-tab="vid">🎬 Video</button>
+    <button class="tab" data-tab="face">🧑‍🎨 Look Like Me</button>
+    <button class="tab" data-tab="edit">📷 Edit</button>
+  </div>
+</header>
+<main>
+
+<!-- PICTURES -->
+<section class="panel on" id="panel-pic">
+  <label for="prompt">What picture do you want?</label>
+  <textarea id="prompt" placeholder="Example: a wizard on a motorcycle in Las Vegas at night, neon lights, rain"></textarea>
+  <button class="btn" id="surpriseBtn" style="width:100%;margin-top:10px">🎲 Surprise me with an idea</button>
+  <label>Style</label><div class="chips" id="styles"></div>
+  <label>Size</label><div class="chips" id="sizes"></div>
+  <label>AI model</label><div class="chips" id="models"></div>
+  <div class="note" id="modelNote"></div>
+  <button class="bigbtn" id="genBtn">✨ Generate Picture</button>
+  <div class="err" id="err"></div>
+  <div class="stage" id="stage">Your picture will show up here.</div>
+  <div class="meta" id="meta"></div>
+  <div class="row" style="margin-top:12px">
+    <button class="btn" id="saveBtn">⬇️ Save</button>
+    <button class="btn" id="againBtn">🔁 New version</button>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <button class="btn" id="toVideoBtn">🎬 Make it a video</button>
+    <button class="btn" id="copyBtn">📋 Copy prompt</button>
+  </div>
+  <button class="btn" id="strongBtn" style="width:100%;margin-top:10px;border-color:#f59e0b;color:#fcd34d">😤 Not what I asked — try again stronger</button>
+  <h2>🖼️ Your pictures</h2>
+  <p class="note">Saved on this phone. Tap one to load it back up.</p>
+  <div class="grid" id="history"></div>
+</section>
+
+<!-- VIDEO -->
+<section class="panel" id="panel-vid">
+  <h2 style="margin-top:4px">🎬 Make a video</h2>
+  <p class="note">EdgeMage paints an AI picture, then animates it into a real video file on your phone — zoom, pan, words on top. That's <b>motion video from an AI picture</b>, not a Hollywood AI movie. Free, no watermark.</p>
+  <label for="vidPrompt">What should the video show?</label>
+  <textarea id="vidPrompt" placeholder="Example: a black motorcycle outside a Las Vegas casino at night, neon, rain"></textarea>
+  <button class="btn" id="vidSurprise" style="width:100%;margin-top:10px">🎲 Surprise me</button>
+  <label>Or start from your own photo</label>
+  <label class="btn" style="display:flex;align-items:center;justify-content:center;margin-top:0">📂 Upload a photo to animate
+    <input type="file" id="vidUpload" accept="image/*" hidden>
+  </label>
+  <div class="note" id="vidSrcNote" style="margin-top:8px">No photo uploaded — EdgeMage will paint one from your words.</div>
+  <label>Camera motion</label><div class="chips" id="motions"></div>
+  <label>Length</label><div class="chips" id="durations"></div>
+  <label>Shape</label><div class="chips" id="vidSizes"></div>
+  <label>Words on the video (optional)</label>
+  <input type="text" id="vidText" placeholder="Example: EDGE MAGE 🔥">
+  <button class="bigbtn" id="vidBtn">🎬 Generate Video</button>
+  <div class="err" id="vidErr"></div>
+  <div class="prog" id="vidProg"><div></div></div>
+  <div class="stage" id="vidStage">Your video will show up here.</div>
+  <div class="meta" id="vidMeta"></div>
+  <button class="btn" id="vidSaveBtn" style="width:100%;margin-top:12px">⬇️ Save video to phone</button>
+
+  <h2>🎞️ Slideshow video (3 scenes)</h2>
+  <p class="note">Three AI pictures, one video, smooth fades between them. Heads up: the free AI paints 1 picture every ~45 seconds, so 3 scenes can take a few minutes. EdgeMage queues them by itself — just leave it open.</p>
+  <label>Scene 1</label><input type="text" id="slide1" placeholder="a motorcycle at sunset">
+  <label>Scene 2</label><input type="text" id="slide2" placeholder="Las Vegas neon street at night">
+  <label>Scene 3</label><input type="text" id="slide3" placeholder="riding into the desert sunrise">
+  <button class="bigbtn" id="slideBtn" style="background:linear-gradient(135deg,#f59e0b,#ec4899)">🎞️ Generate Slideshow Video</button>
+</section>
+
+<!-- FACE -->
+<section class="panel" id="panel-face">
+  <h2 style="margin-top:4px">🧑‍🎨 Pictures that look like YOU</h2>
+  <p class="note">Put in a clear photo of a face, say where you want that person, and EdgeMage makes a new picture with that face in it. <b>Only use photos of yourself, or people who said yes.</b> Best: face looking at the camera, good light, nobody else in the photo.</p>
+  <label class="btn" style="display:flex;align-items:center;justify-content:center;margin-top:6px">📂 1. Put in the face photo
+    <input type="file" id="faceUpload" accept="image/*" hidden>
+  </label>
+  <div id="facePreview" style="display:none;margin-top:10px;text-align:center">
+    <img id="faceImg" alt="Your face photo" style="max-width:180px;border-radius:14px;border:2px solid #a78bfa">
+    <div class="note">✅ Face photo in. Now say the scene:</div>
+  </div>
+  <label for="facePrompt">2. Where should they be?</label>
+  <textarea id="facePrompt" placeholder="Example: standing in front of a black Maybach in Las Vegas at night, wearing a suit and sunglasses"></textarea>
+  <div class="chips" id="sceneChips" style="margin-top:10px"></div>
+  <label style="text-transform:none;letter-spacing:0;font-size:15px;color:#ddd2f7;display:flex;gap:10px;align-items:flex-start;margin-top:16px">
+    <input type="checkbox" id="faceAgree" style="width:26px;height:26px;flex:none;accent-color:#a855f7">
+    <span>I get it: when I tap the button below, my face photo is sent to a free AI face service (Hugging Face) so it can put the face in the picture. It is not sent anywhere until I tap.</span>
+  </label>
+  <button class="bigbtn" id="faceBtn" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#1c0a00">🧑‍🎨 Make picture with this face</button>
+  <div class="err" id="faceErr"></div>
+  <div class="note" id="faceStatus" style="margin-top:10px"></div>
+  <div class="stage" id="faceStage">Your face picture will show up here.</div>
+  <div class="meta" id="faceMeta"></div>
+  <div class="row" style="margin-top:12px">
+    <button class="btn" id="faceSaveBtn">⬇️ Save</button>
+    <button class="btn" id="faceToVideoBtn">🎬 Make it a video</button>
+  </div>
+  <p class="note">How it works: EdgeMage paints the scene with a person in it, then the face service puts your face on that person. Two free AI steps, 30–90 seconds. If the free line is busy, wait and tap again.</p>
+</section>
+
+<!-- EDIT -->
+<section class="panel" id="panel-edit">
+  <h2 style="margin-top:4px">📷 Edit a photo</h2>
+  <p class="note">Fix up a photo right here — brightness, color, black &amp; white, rotate, square crop, words on top. These edits happen on your phone (filters, not AI).</p>
+  <label class="btn" style="display:flex;align-items:center;justify-content:center;margin-top:6px">📂 Upload a photo
+    <input type="file" id="upload" accept="image/*" hidden>
+  </label>
+  <canvas id="editCanvas"></canvas>
+  <div id="editTools" style="display:none">
+    <label>Brightness</label><input type="range" id="br" min="40" max="180" value="100">
+    <label>Contrast</label><input type="range" id="ct" min="40" max="180" value="100">
+    <label>Color</label><input type="range" id="sat" min="0" max="220" value="100">
+    <div class="row">
+      <button class="btn" id="bwBtn">⚫ Black &amp; white</button>
+      <button class="btn" id="rotBtn">↻ Rotate</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn" id="sqBtn">⬛ Square crop</button>
+      <button class="btn" id="resetBtn">↩️ Reset</button>
+    </div>
+    <label>Words on the picture</label>
+    <input type="text" id="overlay" placeholder="Type words, they go on the bottom">
+    <button class="bigbtn" id="saveEditBtn">⬇️ Save edited photo</button>
+  </div>
+</section>
+</main>
+<footer>EdgeMage runs on a free AI picture service (Pollinations) + video made on your phone.<br>Free means 1 AI picture every ~45 seconds — EdgeMage queues for you.<br>Made for Jared. 🪄</footer>
+<script>
+"use strict";
+var $=function(id){return document.getElementById(id)};
+function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;")}
+/* tabs */
+document.querySelectorAll(".tab").forEach(function(t){
+  t.onclick=function(){
+    document.querySelectorAll(".tab").forEach(function(x){x.classList.toggle("on",x===t)});
+    document.querySelectorAll(".panel").forEach(function(p){p.classList.toggle("on",p.id==="panel-"+t.dataset.tab)});
+    window.scrollTo({top:0});
+  };
+});
+function goTab(name){document.querySelector('[data-tab="'+name+'"]').click()}
+/* shared AI image fetch with 45s queue */
+function aiImage(prompt,w,h,seed,enhance,onWait){
+  var url="https://image.pollinations.ai/prompt/"+encodeURIComponent(prompt)+
+    "?width="+w+"&height="+h+"&seed="+seed+"&model=sana&nologo=true&referrer=edgemage"+(enhance?"&enhance=true":"");
+  function attempt(tries){
+    return fetch(url,{cache:"no-store"}).then(function(r){
+      if(r.status===402||r.status===429){
+        return r.text().then(function(t){
+          var m=t.match(/Retry after (\d+)s/);
+          var wait=m?Math.min(55,parseInt(m[1],10)+2):46;
+          if(tries<=0)throw new Error("busy");
+          return new Promise(function(res){
+            var left=wait;
+            if(onWait)onWait(left);
+            var iv=setInterval(function(){left--;
+              if(left<=0){clearInterval(iv);res(attempt(tries-1))}
+              else if(onWait)onWait(left);
+            },1000);
+          });
+        });
+      }
+      if(!r.ok)throw new Error("busy "+r.status);
+      return r.blob();
+    }).then(function(blob){
+      if(blob&&blob._isPromise)return blob;
+      if(!blob||blob.size<2000||blob.type.indexOf("image")!==0)throw new Error("bad image");
+      return {blob:blob,url:url};
+    });
+  }
+  return attempt(3);
+}
+function downloadBlob(blob,name){
+  var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.appendChild(a);a.click();setTimeout(function(){a.remove()},500);
+}
+function blobToDataUrl(blob){return new Promise(function(res,rej){
+  var r=new FileReader();r.onload=function(){res(r.result)};r.onerror=rej;r.readAsDataURL(blob);
+})}
+function loadImg(src){return new Promise(function(res,rej){
+  var i=new Image();i.onload=function(){res(i)};i.onerror=rej;i.src=src;
+})}
+
+/* ---------- PICTURES ---------- */
+var STYLES=[["None",""],["Photoreal","photorealistic"],["Cinematic","cinematic"],["Anime","anime style"],
+ ["Cartoon","cartoon style"],["Logo","clean centered logo, plain background"],["Tattoo","tattoo design, bold linework"],
+ ["Poster","movie poster"],["3D","3D render"],["Painting","oil painting"],["Neon","neon night glow"],["Magic ✨","magical glow, sparkles"]];
+var SIZES=[["Square",1024,1024],["Portrait 📱",768,1344],["Wide",1344,768]];
+var MODELS=[["Best match ⭐","enhance","AI reads your words carefully and fills in detail. Best for getting what you asked for."],
+ ["Exact words","exact","Uses only your exact words, nothing added."]];
+var style=STYLES[1],size=SIZES[0],model=MODELS[0],current=null,busy=false;
+function chips(el,items,get,set){
+  el.innerHTML="";
+  items.forEach(function(it){
+    var b=document.createElement("button");b.className="chip"+(get()===it?" on":"");b.textContent=it[0];
+    b.onclick=function(){set(it);chips(el,items,get,set)};el.appendChild(b);
+  });
+}
+function drawChips(){
+  chips($("styles"),STYLES,function(){return style},function(v){style=v});
+  chips($("sizes"),SIZES,function(){return size},function(v){size=v});
+  chips($("models"),MODELS,function(){return model},function(v){model=v;$("modelNote").textContent=v[2]});
+  $("modelNote").textContent=model[2];
+}
+drawChips();
+var IDEAS=[
+ "a wizard riding a black motorcycle through Las Vegas at night, neon, magic sparks",
+ "a black Harley motorcycle parked outside a Las Vegas casino at night, neon signs, wet street",
+ "a bald eagle flying over snowy mountains at sunrise, dramatic clouds",
+ "a cozy cabin in the woods with smoke from the chimney, snow falling, warm windows",
+ "a futuristic city street with flying cars and hologram billboards, rain",
+ "a lion king portrait with a golden crown, studio lighting",
+ "a classic muscle car doing a burnout, smoke, sunset desert road",
+ "a lighthouse in a storm, huge waves, lightning in the sky",
+ "a robot chef cooking in a fancy kitchen, steam and sparks",
+ "a space astronaut riding a horse on Mars, red dust, Earth in the sky",
+ "a tattoo design of a wolf head with roses, bold linework",
+ "a logo for a motorcycle repair shop, skull and wrenches, orange and black",
+ "a Philadelphia street in autumn, row homes, golden leaves, evening light",
+ "a dragon sleeping on a pile of gold coins in a cave, torchlight",
+ "a surfer riding a giant turquoise wave at golden hour",
+ "a purple crystal castle floating above clouds, waterfalls of light"
+];
+$("surpriseBtn").onclick=function(){$("prompt").value=IDEAS[Math.floor(Math.random()*IDEAS.length)]};
+$("vidSurprise").onclick=function(){$("vidPrompt").value=IDEAS[Math.floor(Math.random()*IDEAS.length)]};
+function showErr(id,msg){var e=$(id);e.textContent=msg;e.style.display=msg?"block":"none"}
+function generate(strong){
+  var prompt=$("prompt").value.trim();
+  if(!prompt){showErr("err","Type what picture you want first — or tap Surprise me.");return}
+  if(busy)return;busy=true;showErr("err","");
+  var seed=Math.floor(Math.random()*999999999);
+  var btn=$("genBtn");btn.disabled=true;btn.textContent="🪄 Making your picture…";
+  var started=Date.now();
+  var sent=strong?prompt+". Main subject: "+prompt+", clearly visible, centered, exactly as described, nothing else"
+                 :prompt+(style[1]?(". Style: "+style[1]):"");
+  function waiting(txt){$("stage").innerHTML='<div><div class="spin"></div>'+txt+'</div>'}
+  waiting("Making exactly this:<br><b>“"+esc(prompt)+"”</b><br>Free AI can take 5–45 seconds.");
+  aiImage(sent,size[1],size[2],seed,!strong&&model[1]==="enhance",function(left){
+    waiting("Free AI line is busy (1 picture every 45 seconds).<br>Queued — making it in <b>"+left+"s</b>… don't tap anything.");
+  }).then(function(res){
+    var obj=URL.createObjectURL(res.blob);
+    current={prompt:prompt,seed:seed,url:res.url,blobUrl:obj,model:model[0]};
+    $("stage").innerHTML="";var img=document.createElement("img");img.src=obj;img.alt=prompt;$("stage").appendChild(img);
+    $("meta").innerHTML="You asked: <b>“"+esc(prompt)+"”</b><br>"+style[0]+" • "+size[0]+" • "+model[0]+" • seed "+seed+" • "+Math.round((Date.now()-started)/1000)+"s"+
+      "<br>Wrong picture? Tap <b>😤 Not what I asked</b>. Like it? Tap <b>🎬 Make it a video</b>.";
+    saveHistory(current,res.blob);
+  }).catch(function(){
+    showErr("err","The free AI line is jammed right now. Wait a minute and tap Generate again — your words are still in the box.");
+    $("stage").textContent="No picture yet — tap Generate again.";
+  }).then(function(){busy=false;btn.disabled=false;btn.textContent="✨ Generate Picture"});
+}
+$("genBtn").onclick=function(){generate(false)};
+$("strongBtn").onclick=function(){generate(true)};
+$("againBtn").onclick=function(){generate(false)};
+$("saveBtn").onclick=function(){
+  if(!current){showErr("err","Make a picture first, then Save.");return}
+  if(current.blobUrl){fetch(current.blobUrl).then(function(r){return r.blob()}).then(function(b){downloadBlob(b,"edgemage-"+current.seed+".jpg")});return}
+  window.open(current.url,"_blank");
+};
+$("copyBtn").onclick=function(){
+  var t=$("prompt").value.trim();if(!t||!navigator.clipboard)return;
+  navigator.clipboard.writeText(t).then(function(){$("copyBtn").textContent="✅ Copied!";setTimeout(function(){$("copyBtn").textContent="📋 Copy prompt"},1500)});
+};
+$("toVideoBtn").onclick=function(){
+  if(!current){showErr("err","Make a picture first, then turn it into a video.");return}
+  vidSource={type:"image",src:current.blobUrl||current.url,label:"your picture: “"+current.prompt+"”"};
+  $("vidPrompt").value=current.prompt;
+  $("vidSrcNote").textContent="🎬 Using "+vidSource.label+" — tap Generate Video.";
+  goTab("vid");
+};
+/* history */
+var HKEY="edgemage-history";
+function getHist(){try{return JSON.parse(localStorage.getItem(HKEY)||"[]")}catch(e){return[]}}
+function saveHistory(c,blob){
+  function store(thumb){
+    var h=getHist().filter(function(x){return x.url!==c.url});
+    h.unshift({prompt:c.prompt,seed:c.seed,url:c.url,model:c.model,thumb:thumb||""});
+    try{localStorage.setItem(HKEY,JSON.stringify(h.slice(0,30)))}
+    catch(e){try{localStorage.setItem(HKEY,JSON.stringify(h.slice(0,10)))}catch(e2){}}
+    drawHist();
+  }
+  if(!blob){store("");return}
+  loadImg(URL.createObjectURL(blob)).then(function(img){
+    var cv=document.createElement("canvas");cv.width=256;cv.height=256;
+    var ctx=cv.getContext("2d"),sc=Math.max(256/img.naturalWidth,256/img.naturalHeight);
+    ctx.drawImage(img,(256-img.naturalWidth*sc)/2,(256-img.naturalHeight*sc)/2,img.naturalWidth*sc,img.naturalHeight*sc);
+    store(cv.toDataURL("image/jpeg",0.7));
+  }).catch(function(){store("")});
+}
+function drawHist(){
+  var h=getHist(),g=$("history");g.innerHTML="";
+  if(!h.length){g.innerHTML='<p class="note">Nothing yet — your generated pictures land here.</p>';return}
+  h.forEach(function(item,i){
+    var f=document.createElement("figure");
+    var img=document.createElement("img");img.loading="lazy";img.alt=item.prompt;
+    img.src=item.thumb||"data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#1a0f33"/><text x="128" y="140" fill="#9d8bc7" font-size="42" text-anchor="middle">🪄</text></svg>');
+    img.onclick=function(){
+      current={prompt:item.prompt,seed:item.seed,url:item.url,model:item.model};
+      $("prompt").value=item.prompt;
+      $("stage").innerHTML="";var big=document.createElement("img");big.src=item.url;$("stage").appendChild(big);
+      $("meta").textContent="“"+item.prompt+"” • seed "+item.seed;
+      window.scrollTo({top:0,behavior:"smooth"});
+    };
+    var del=document.createElement("button");del.textContent="✕";
+    del.onclick=function(ev){ev.stopPropagation();var hh=getHist();hh.splice(i,1);localStorage.setItem(HKEY,JSON.stringify(hh));drawHist()};
+    var cap=document.createElement("figcaption");cap.textContent=item.prompt;
+    f.appendChild(img);f.appendChild(del);f.appendChild(cap);g.appendChild(f);
+  });
+}
+drawHist();
+
+/* ---------- VIDEO (motion video recorded on-phone) ---------- */
+var MOTIONS=[["🔍 Zoom in","zoomin"],["🔎 Zoom out","zoomout"],["↔️ Pan across","pan"],["💓 Pulse","pulse"],["🌀 Slow spin","spin"],["🌊 Drift up","drift"]];
+var DURATIONS=[["5 seconds",5],["10 seconds",10]];
+var VIDSIZES=[["Portrait 📱",720,1280],["Square",960,960],["Wide",1280,720]];
+var motion=MOTIONS[0],duration=DURATIONS[0],vidSize=VIDSIZES[0];
+var vidSource=null,vidBusy=false,lastVideo=null;
+function drawVidChips(){
+  chips($("motions"),MOTIONS,function(){return motion},function(v){motion=v});
+  chips($("durations"),DURATIONS,function(){return duration},function(v){duration=v});
+  chips($("vidSizes"),VIDSIZES,function(){return vidSize},function(v){vidSize=v});
+}
+drawVidChips();
+$("vidUpload").addEventListener("change",function(ev){
+  var file=ev.target.files[0];if(!file)return;
+  vidSource={type:"upload",src:URL.createObjectURL(file),label:"your uploaded photo"};
+  $("vidSrcNote").textContent="✅ Photo in — tap Generate Video to animate it. (Clear it by typing a prompt and tapping Generate with a fresh idea, or reload.)";
+});
+function pickMime(){
+  if(typeof MediaRecorder==="undefined")return null;
+  var opts=["video/mp4;codecs=avc1","video/mp4","video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"];
+  for(var i=0;i<opts.length;i++){try{if(MediaRecorder.isTypeSupported(opts[i]))return opts[i]}catch(e){}}
+  return "";
+}
+function drawCover(ctx,img,W,H,scale,ox,oy,rot){
+  var base=Math.max(W/img.naturalWidth,H/img.naturalHeight);
+  var dw=img.naturalWidth*base*scale,dh=img.naturalHeight*base*scale;
+  ctx.save();ctx.translate(W/2+ox,H/2+oy);if(rot)ctx.rotate(rot);
+  ctx.drawImage(img,-dw/2,-dh/2,dw,dh);ctx.restore();
+}
+function frameTransform(kind,t,W,H){
+  /* t 0..1, returns scale,ox,oy,rot */
+  var e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2; /* easeInOut */
+  switch(kind){
+    case "zoomin":return[1.02+0.28*e,0,0,0];
+    case "zoomout":return[1.32-0.28*e,0,0,0];
+    case "pan":return[1.22,(0.5-e)*W*0.16,0,0];
+    case "pulse":return[1.08+0.07*Math.sin(t*Math.PI*4),0,0,0];
+    case "spin":return[1.35,0,0,(e-0.5)*0.22];
+    case "drift":return[1.18,0,(0.5-e)*H*0.12,0];
+  }
+  return[1.05,0,0,0];
+}
+function recordVideo(images,seconds,kind,text,onProgress){
+  return new Promise(function(resolve,reject){
+    var mime=pickMime();
+    if(mime===null){reject(new Error("This browser can't record video. Try Chrome on your phone."));return}
+    var W=vidSize[1],H=vidSize[2];
+    var cv=document.createElement("canvas");cv.width=W;cv.height=H;
+    var ctx=cv.getContext("2d");
+    var stream=cv.captureStream(30);
+    var rec;
+    try{rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:6000000}:{videoBitsPerSecond:6000000})}
+    catch(e){reject(new Error("Video recording isn't supported here. Try Chrome."));return}
+    var chunks=[];
+    rec.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data)};
+    rec.onerror=function(){reject(new Error("Recording hit a snag — tap Generate again."))};
+    rec.onstop=function(){
+      var type=(mime&&mime.indexOf("mp4")>=0)?"video/mp4":"video/webm";
+      resolve({blob:new Blob(chunks,{type:type}),ext:type==="video/mp4"?"mp4":"webm"});
+    };
+    var seg=seconds/images.length,fade=Math.min(0.7,seg*0.3);
+    var t0=performance.now();
+    rec.start(200);
+    function frame(now){
+      var el=(now-t0)/1000;
+      if(el>=seconds){try{rec.stop()}catch(e){}return}
+      var idx=Math.min(images.length-1,Math.floor(el/seg));
+      var local=(el-idx*seg)/seg;
+      ctx.fillStyle="#000";ctx.fillRect(0,0,W,H);
+      var tr=frameTransform(kind,local,W,H);
+      ctx.globalAlpha=1;
+      drawCover(ctx,images[idx],W,H,tr[0],tr[1],tr[2],tr[3]);
+      if(images.length>1&&idx<images.length-1){
+        var fadeStart=seg-fade,segEl=el-idx*seg;
+        if(segEl>fadeStart){
+          var a=(segEl-fadeStart)/fade;
+          var tr2=frameTransform(kind,0,W,H);
+          ctx.globalAlpha=a;
+          drawCover(ctx,images[idx+1],W,H,tr2[0],tr2[1],tr2[2],tr2[3]);
+          ctx.globalAlpha=1;
+        }
+      }
+      /* vignette + text */
+      var grad=ctx.createLinearGradient(0,H*0.72,0,H);
+      grad.addColorStop(0,"rgba(0,0,0,0)");grad.addColorStop(1,"rgba(0,0,0,.55)");
+      ctx.fillStyle=grad;ctx.fillRect(0,H*0.72,W,H*0.28);
+      if(text){
+        var fs=Math.max(30,Math.round(W/13));
+        ctx.font="900 "+fs+"px system-ui,sans-serif";ctx.textAlign="center";
+        ctx.lineWidth=Math.max(5,fs/7);ctx.strokeStyle="rgba(0,0,0,.85)";ctx.fillStyle="#fff";
+        ctx.strokeText(text,W/2,H-fs*0.9,W-30);ctx.fillText(text,W/2,H-fs*0.9,W-30);
+      }
+      ctx.font="700 "+Math.max(18,Math.round(W/34))+"px system-ui,sans-serif";ctx.textAlign="right";
+      ctx.fillStyle="rgba(255,255,255,.75)";ctx.fillText("EdgeMage 🪄",W-18,Math.max(30,W/22));
+      if(onProgress)onProgress(el/seconds);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  });
+}
+function vidWaiting(txt){$("vidStage").innerHTML='<div><div class="spin"></div>'+txt+'</div>'}
+function setProg(p){
+  var bar=$("vidProg");
+  if(p===null){bar.style.display="none";return}
+  bar.style.display="block";bar.firstElementChild.style.width=Math.round(p*100)+"%";
+}
+function finishVideo(res,label,started){
+  lastVideo=res;
+  var obj=URL.createObjectURL(res.blob);
+  $("vidStage").innerHTML="";
+  var v=document.createElement("video");v.src=obj;v.controls=true;v.loop=true;v.playsInline=true;v.autoplay=true;v.muted=true;
+  $("vidStage").appendChild(v);
+  $("vidMeta").innerHTML="✅ "+esc(label)+" • "+duration[1]+"s • "+motion[0]+" • "+vidSize[0]+" • "+
+    (res.blob.size/1048576).toFixed(1)+" MB "+res.ext.toUpperCase()+" • made in "+Math.round((Date.now()-started)/1000)+"s"+
+    "<br>Tap <b>⬇️ Save video</b> to keep it. Motion video from an AI picture — that's the free magic.";
+  setProg(null);
+}
+$("vidSaveBtn").onclick=function(){
+  if(!lastVideo){showErr("vidErr","Make a video first, then Save.");return}
+  downloadBlob(lastVideo.blob,"edgemage-video-"+Date.now()+"."+lastVideo.ext);
+};
+function makeVideoFromImages(images,label,started,btn,btnText){
+  vidWaiting("🎬 Recording your "+duration[1]+"-second video… keep this page open.");
+  setProg(0);
+  return recordVideo(images,duration[1],motion[1],$("vidText").value.trim(),setProg)
+    .then(function(res){finishVideo(res,label,started)})
+    .catch(function(e){showErr("vidErr",e.message);$("vidStage").textContent="No video yet — tap Generate again.";setProg(null)})
+    .then(function(){vidBusy=false;btn.disabled=false;btn.textContent=btnText});
+}
+$("vidBtn").onclick=function(){
+  if(vidBusy)return;
+  var prompt=$("vidPrompt").value.trim();
+  if(!vidSource&&!prompt){showErr("vidErr","Type what the video should show, or upload a photo.");return}
+  vidBusy=true;showErr("vidErr","");
+  var btn=$("vidBtn");btn.disabled=true;btn.textContent="🎬 Working…";
+  var started=Date.now();
+  var getImg;
+  if(vidSource){
+    vidWaiting("Loading "+esc(vidSource.label)+"…");
+    getImg=loadImg(vidSource.src).then(function(img){return{img:img,label:vidSource.label}});
+  }else{
+    vidWaiting("Step 1: painting the AI picture…<br><b>“"+esc(prompt)+"”</b>");
+    var seed=Math.floor(Math.random()*999999999);
+    var w=vidSize[1]>=vidSize[2]?1024:768,h=vidSize[1]>=vidSize[2]?768:1024;
+    if(vidSize[0]==="Square"){w=1024;h=1024}
+    getImg=aiImage(prompt+". Style: cinematic",w,h,seed,true,function(left){
+      vidWaiting("Free AI line is busy (1 picture every 45 seconds).<br>Queued — painting in <b>"+left+"s</b>…");
+    }).then(function(res){
+      saveHistory({prompt:prompt,seed:seed,url:res.url,model:"video"},res.blob);
+      return loadImg(URL.createObjectURL(res.blob)).then(function(img){return{img:img,label:"“"+prompt+"”"}});
+    });
+  }
+  getImg.then(function(r){
+    return makeVideoFromImages([r.img],r.label,started,btn,"🎬 Generate Video");
+  }).catch(function(){
+    showErr("vidErr","The free AI line is jammed. Wait a minute and tap Generate Video again.");
+    $("vidStage").textContent="No video yet — tap Generate again.";
+    vidBusy=false;btn.disabled=false;btn.textContent="🎬 Generate Video";
+  });
+};
+$("slideBtn").onclick=function(){
+  if(vidBusy)return;
+  var prompts=[$("slide1").value.trim(),$("slide2").value.trim(),$("slide3").value.trim()].filter(Boolean);
+  if(prompts.length<2){showErr("vidErr","Fill in at least 2 scenes for a slideshow.");return}
+  vidBusy=true;showErr("vidErr","");
+  var btn=$("slideBtn");btn.disabled=true;btn.textContent="🎞️ Working…";
+  var started=Date.now(),images=[];
+  var w=vidSize[1]>=vidSize[2]?1024:768,h=vidSize[1]>=vidSize[2]?768:1024;
+  if(vidSize[0]==="Square"){w=1024;h=1024}
+  function next(i){
+    if(i>=prompts.length){
+      return makeVideoFromImages(images,"Slideshow: "+prompts.join(" → "),started,btn,"🎞️ Generate Slideshow Video");
+    }
+    vidWaiting("Painting scene "+(i+1)+" of "+prompts.length+":<br><b>“"+esc(prompts[i])+"”</b><br>Free AI = 1 picture every ~45s. Leave this open.");
+    var seed=Math.floor(Math.random()*999999999);
+    return aiImage(prompts[i]+". Style: cinematic",w,h,seed,true,function(left){
+      vidWaiting("Scene "+(i+1)+" queued — free AI line, painting in <b>"+left+"s</b>…");
+    }).then(function(res){
+      saveHistory({prompt:prompts[i],seed:seed,url:res.url,model:"slideshow"},res.blob);
+      return loadImg(URL.createObjectURL(res.blob));
+    }).then(function(img){images.push(img);return next(i+1)});
+  }
+  next(0).catch(function(){
+    showErr("vidErr","The free AI line jammed mid-slideshow. Wait a minute and tap again.");
+    vidBusy=false;btn.disabled=false;btn.textContent="🎞️ Generate Slideshow Video";
+  });
+};
+
+/* ---------- FACE MODE ---------- */
+var faceDataUrl=null,faceBusy=false,faceCurrent=null;
+var SCENES=[
+ ["🎰 Vegas luxury","standing in front of a black luxury car in Las Vegas at night, neon casino lights, wearing a sharp suit"],
+ ["🏍️ Motorcycle","sitting on a black motorcycle on a city street at sunset, leather jacket"],
+ ["🏖️ Beach","standing on a tropical beach, palm trees, turquoise ocean, sunny day, casual summer clothes"],
+ ["🕴️ Boss office","sitting like a boss in a fancy office with a city skyline window, suit and tie"],
+ ["🏔️ Mountains","standing on a mountain top above the clouds at sunrise, hiking jacket"],
+ ["🌟 Red carpet","on a red carpet at a movie premiere, cameras flashing, dressed sharp"],
+ ["🚀 Astronaut","wearing an astronaut suit on the moon, Earth in the sky"],
+ ["🏋️ Gym","in a gym flexing after a workout, tank top, dramatic lighting"]
+];
+SCENES.forEach(function(sc){
+  var b=document.createElement("button");b.className="chip";b.textContent=sc[0];
+  b.onclick=function(){$("facePrompt").value=sc[1]};$("sceneChips").appendChild(b);
+});
+function fileToDataUrl(file,maxDim,cb){
+  loadImg(URL.createObjectURL(file)).then(function(img){
+    var sc=Math.min(1,maxDim/Math.max(img.naturalWidth,img.naturalHeight));
+    var c=document.createElement("canvas");
+    c.width=Math.round(img.naturalWidth*sc);c.height=Math.round(img.naturalHeight*sc);
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    cb(c.toDataURL("image/jpeg",0.88));
+  });
+}
+$("faceUpload").addEventListener("change",function(ev){
+  var file=ev.target.files[0];if(!file)return;
+  fileToDataUrl(file,768,function(d){
+    faceDataUrl=d;$("faceImg").src=d;$("facePreview").style.display="block";showErr("faceErr","");
+  });
+});
+function swapFace(faceUrl,sceneUrl){
+  var payload={data:[{url:faceUrl,meta:{_type:"gradio.FileData"}},{url:sceneUrl,meta:{_type:"gradio.FileData"}}]};
+  return fetch("https://tonyassi-face-swap.hf.space/gradio_api/call/swap_faces",{
+    method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)
+  }).then(function(r){if(!r.ok)throw new Error("swap join "+r.status);return r.json()})
+  .then(function(j){return fetch("https://tonyassi-face-swap.hf.space/gradio_api/call/swap_faces/"+j.event_id)})
+  .then(function(r){if(!r.ok)throw new Error("swap result "+r.status);return r.text()})
+  .then(function(txt){
+    if(txt.indexOf("event: error")>=0)throw new Error("swap service error");
+    var m=txt.match(/data: (\[.*\])/s);
+    if(!m)throw new Error("no swap result");
+    var arr=JSON.parse(m[1]);
+    if(!arr[0]||!arr[0].url)throw new Error("no swap image");
+    return arr[0].url;
+  });
+}
+$("faceBtn").onclick=function(){
+  if(faceBusy)return;
+  var scene=$("facePrompt").value.trim();
+  if(!faceDataUrl){showErr("faceErr","Put in the face photo first — tap the upload button above.");return}
+  if(!scene){showErr("faceErr","Say where they should be — or tap a scene button.");return}
+  if(!$("faceAgree").checked){showErr("faceErr","Tick the box first so you know your photo gets sent to the free AI face service when you tap.");return}
+  faceBusy=true;showErr("faceErr","");
+  var btn=$("faceBtn");btn.disabled=true;btn.textContent="🧑‍🎨 Working on it…";
+  var started=Date.now(),seed=Math.floor(Math.random()*999999);
+  function status(m){$("faceStatus").textContent=m}
+  $("faceStage").innerHTML='<div><div class="spin"></div>Step 1 of 2: painting the scene…</div>';
+  status("Step 1 of 2: painting the scene with a person in it…");
+  aiImage("one person "+scene+", face clearly visible looking at the camera, photorealistic, sharp detail",
+    768,1024,seed,false,function(left){status("Free AI line busy — queued, painting in "+left+"s…")})
+  .then(function(res){return blobToDataUrl(res.blob)})
+  .then(function(sceneData){
+    status("Step 2 of 2: putting the face in the picture… (can take ~30 seconds)");
+    $("faceStage").innerHTML='<div><div class="spin"></div>Step 2 of 2: putting the face in…</div>';
+    return swapFace(faceDataUrl,sceneData);
+  }).then(function(resultUrl){
+    return fetch(resultUrl).then(function(r){return r.blob()}).then(function(b){return{url:resultUrl,blob:b}});
+  }).then(function(res){
+    var obj=URL.createObjectURL(res.blob);
+    faceCurrent={prompt:scene+" (with my face)",seed:seed,url:res.url,blobUrl:obj,model:"face"};
+    current=faceCurrent;
+    $("faceStage").innerHTML="";var img=document.createElement("img");img.src=obj;img.alt=scene;$("faceStage").appendChild(img);
+    $("faceMeta").textContent="“"+scene+"” • with your face • "+Math.round((Date.now()-started)/1000)+"s • Tap Save to keep it, or 🎬 to make it move.";
+    status("✅ Done!");
+    saveHistory(faceCurrent,res.blob);
+  }).catch(function(e){
+    showErr("faceErr","That didn't go through — the free AI services get busy. Wait a minute and tap again. ("+e.message+")");
+    status("");$("faceStage").textContent="No picture yet — tap the face button again.";
+  }).then(function(){faceBusy=false;btn.disabled=false;btn.textContent="🧑‍🎨 Make picture with this face"});
+};
+$("faceSaveBtn").onclick=function(){
+  if(!faceCurrent){showErr("faceErr","Make a face picture first, then Save.");return}
+  fetch(faceCurrent.blobUrl).then(function(r){return r.blob()}).then(function(b){downloadBlob(b,"edgemage-face-"+faceCurrent.seed+".jpg")});
+};
+$("faceToVideoBtn").onclick=function(){
+  if(!faceCurrent){showErr("faceErr","Make a face picture first, then turn it into a video.");return}
+  vidSource={type:"image",src:faceCurrent.blobUrl,label:"your face picture"};
+  $("vidSrcNote").textContent="🎬 Using your face picture — tap Generate Video.";
+  goTab("vid");
+};
+
+/* ---------- EDIT ---------- */
+var editImg=null,rot=0,square=false,bw=false;
+$("upload").addEventListener("change",function(ev){
+  var file=ev.target.files[0];if(!file)return;
+  loadImg(URL.createObjectURL(file)).then(function(img){
+    editImg=img;rot=0;square=false;bw=false;
+    $("br").value=100;$("ct").value=100;$("sat").value=100;$("overlay").value="";
+    $("editTools").style.display="block";drawEdit();
+  });
+});
+function drawEdit(){
+  if(!editImg)return;
+  var c=$("editCanvas"),ctx=c.getContext("2d");
+  var w=editImg.naturalWidth,h=editImg.naturalHeight;
+  var scale=Math.min(1,1600/Math.max(w,h));w=Math.round(w*scale);h=Math.round(h*scale);
+  var swap=(rot%180!==0);
+  c.width=swap?h:w;c.height=swap?w:h;
+  if(square){var s=Math.min(c.width,c.height);c.width=s;c.height=s}
+  ctx.save();
+  ctx.filter="brightness("+$("br").value+"%) contrast("+$("ct").value+"%) saturate("+(bw?0:$("sat").value)+"%)";
+  ctx.translate(c.width/2,c.height/2);ctx.rotate(rot*Math.PI/180);
+  var dw=swap?c.height:c.width,dh=swap?c.width:c.height;
+  if(square){var side=Math.min(w,h);ctx.drawImage(editImg,(w-side)/2,(h-side)/2,side,side,-dw/2,-dh/2,dw,dh)}
+  else ctx.drawImage(editImg,-dw/2,-dh/2,dw,dh);
+  ctx.restore();
+  var words=$("overlay").value.trim();
+  if(words){
+    var fs=Math.max(22,Math.round(c.width/14));
+    ctx.font="900 "+fs+"px system-ui,sans-serif";ctx.textAlign="center";
+    ctx.lineWidth=Math.max(4,fs/7);ctx.strokeStyle="rgba(0,0,0,.85)";ctx.fillStyle="#fff";
+    ctx.strokeText(words,c.width/2,c.height-fs*0.7,c.width-20);
+    ctx.fillText(words,c.width/2,c.height-fs*0.7,c.width-20);
+  }
+  c.style.display="block";
+}
+["br","ct","sat"].forEach(function(id){$(id).addEventListener("input",drawEdit)});
+$("overlay").addEventListener("input",drawEdit);
+$("bwBtn").onclick=function(){bw=!bw;drawEdit()};
+$("rotBtn").onclick=function(){rot=(rot+90)%360;drawEdit()};
+$("sqBtn").onclick=function(){square=!square;drawEdit()};
+$("resetBtn").onclick=function(){rot=0;square=false;bw=false;$("br").value=100;$("ct").value=100;$("sat").value=100;$("overlay").value="";drawEdit()};
+$("saveEditBtn").onclick=function(){
+  if(!editImg)return;
+  $("editCanvas").toBlob(function(b){if(b)downloadBlob(b,"edgemage-edit.jpg")},"image/jpeg",0.92);
+};
+</script>
+</body>
+</html>
