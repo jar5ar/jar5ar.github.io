@@ -1,166 +1,168 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>StreamFlix — Watch Movies & TV Shows</title>
-<meta name="description" content="StreamFlix demo streaming app: movies, TV shows, trending, My List.">
+<title>EdgeFlix — Movies & TV, Free First</title>
+<meta name="description" content="EdgeFlix: new & modern movies and TV that play free, plus a huge catalog with official free-app links.">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:#141414;color:#fff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-header{position:fixed;top:0;left:0;right:0;z-index:50;display:flex;align-items:center;gap:14px;padding:12px 16px;background:linear-gradient(180deg,rgba(0,0,0,.85),transparent)}
-.logo{color:#e50914;font-weight:900;font-size:26px;letter-spacing:.5px}
-nav{display:none;gap:14px;font-size:14px;color:#e5e5e5}
-@media(min-width:700px){nav{display:flex}}
-.search{margin-left:auto;background:rgba(0,0,0,.7);border:1px solid #555;color:#fff;border-radius:4px;padding:8px 10px;width:150px}
-.hero{min-height:78vh;display:flex;align-items:flex-end;padding:90px 16px 70px;background:linear-gradient(90deg,rgba(0,0,0,.85) 20%,transparent),linear-gradient(0deg,#141414,transparent 40%),radial-gradient(circle at 75% 30%,#7c2d12,#1a0533 55%,#000)}
-.hero h1{font-size:52px;margin:0;line-height:1;text-shadow:0 4px 24px #000}
-.hero p{max-width:520px;color:#e5e5e5;line-height:1.5}
-.btn{border:0;border-radius:4px;padding:12px 24px;font-size:17px;font-weight:800;cursor:pointer;margin-right:10px}
-.play{background:#fff;color:#000}.info{background:rgba(109,109,110,.7);color:#fff}
-main{margin-top:-50px;position:relative;z-index:2;padding-bottom:40px}
-.row{margin:22px 0}
-.row h2{font-size:19px;margin:0 16px 10px}
-.strip{display:flex;gap:8px;overflow-x:auto;padding:6px 16px 14px;scrollbar-width:none}
+:root{--bg:#070b10;--panel:#0e151d;--panel2:#131e29;--ink:#f2f7fa;--mut:#93a7b5;--acc:#00e5c7;--accink:#03241f;--line:#1d2c3a}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:hidden}
+button{font-family:inherit;cursor:pointer}
+a{color:var(--acc)}
+/* left rail (wide) */
+#rail{display:none}
+@media(min-width:900px){
+ #rail{display:flex;position:fixed;left:0;top:0;bottom:0;width:76px;z-index:60;flex-direction:column;align-items:center;padding:18px 0;gap:6px;background:#0a1119;border-right:1px solid var(--line)}
+ #rail .mark{font-weight:900;font-size:22px;color:var(--acc);margin-bottom:18px}
+ #rail button{width:60px;padding:10px 0 8px;background:none;border:0;border-radius:14px;color:var(--mut);font-size:10px;font-weight:700}
+ #rail button span{display:block;font-size:21px;margin-bottom:3px}
+ #rail button.on{background:var(--panel2);color:var(--acc)}
+ body{padding-left:76px}
+ #bottomnav{display:none!important}
+}
+/* top bar */
+header{position:fixed;top:0;left:0;right:0;z-index:55;display:flex;align-items:center;gap:12px;padding:10px 16px;background:linear-gradient(180deg,rgba(7,11,16,.96),rgba(7,11,16,.82) 70%,transparent)}
+@media(min-width:900px){header{left:76px}}
+.logo{font-weight:900;font-size:25px;letter-spacing:1px;color:#fff;white-space:nowrap}
+.logo em{font-style:normal;color:var(--acc)}
+.tag{font-size:11px;color:var(--mut);letter-spacing:2px;text-transform:uppercase;display:none}
+@media(min-width:560px){.tag{display:block}}
+#searchBtn{margin-left:auto;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:#fff;font-size:18px;flex:0 0 auto}
+#search{width:0;opacity:0;border:1px solid var(--line);background:var(--panel);color:#fff;border-radius:99px;padding:12px 0;font-size:16px;transition:width .25s,opacity .25s,padding .25s;min-width:0}
+#search.open{width:min(46vw,340px);opacity:1;padding:12px 16px}
+#search:focus{outline:2px solid var(--acc)}
+/* hero carousel */
+#hero{position:relative;min-height:72svh;display:flex;align-items:flex-end;overflow:hidden}
+.slide{position:absolute;inset:0;opacity:0;transition:opacity .6s;pointer-events:none}
+.slide.on{opacity:1;pointer-events:auto}
+.slide .bg{position:absolute;inset:0}
+.slide .bg:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,var(--bg) 4%,transparent 55%),linear-gradient(90deg,rgba(7,11,16,.88),transparent 70%)}
+.slide .cap{position:relative;z-index:2;padding:110px 20px 64px;max-width:640px}
+.kicker{color:var(--acc);font-weight:900;letter-spacing:3px;font-size:12px;text-transform:uppercase}
+.slide h1{font-size:clamp(38px,9vw,64px);line-height:.98;margin:10px 0}
+.slide p{color:#d7e4ec;line-height:1.55;margin:0 0 18px;max-width:520px}
+.btn{border:0;border-radius:99px;padding:14px 26px;font-size:16px;font-weight:900;margin:0 8px 8px 0;min-height:50px}
+.btn.play{background:var(--acc);color:var(--accink)}
+.btn.ghost{background:rgba(255,255,255,.14);color:#fff;backdrop-filter:blur(4px)}
+#dots{position:absolute;right:18px;bottom:22px;z-index:3;display:flex;gap:7px}
+#dots button{width:26px;height:5px;border-radius:99px;border:0;background:rgba(255,255,255,.35);padding:0}
+#dots button.on{background:var(--acc)}
+#stats{position:absolute;left:20px;bottom:20px;z-index:3;color:var(--mut);font-size:12px;font-weight:700}
+/* sticky chips */
+#chips{position:sticky;top:64px;z-index:40;display:flex;gap:8px;overflow-x:auto;padding:10px 16px;background:rgba(7,11,16,.92);backdrop-filter:blur(8px);scrollbar-width:none}
+#chips::-webkit-scrollbar{display:none}
+#chips button{flex:0 0 auto;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:99px;padding:10px 16px;font-weight:800;font-size:13px;min-height:42px}
+#chips button.on{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+main{padding:6px 0 96px}
+@media(min-width:900px){main{padding-bottom:40px}}
+section{margin:26px 0}
+section>h2{font-size:20px;margin:0 16px 12px;display:flex;align-items:baseline;gap:10px}
+section>h2 small{color:var(--mut);font-size:12px;font-weight:700}
+.strip{display:flex;gap:12px;overflow-x:auto;padding:4px 16px 12px;scroll-snap-type:x mandatory;scrollbar-width:none}
 .strip::-webkit-scrollbar{display:none}
-.card{flex:0 0 150px;cursor:pointer;transition:transform .2s}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:16px 12px;padding:4px 16px}
+@media(min-width:700px){.grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}}
+.card{cursor:pointer;scroll-snap-align:start}
+.strip .card{flex:0 0 138px}
+@media(min-width:700px){.strip .card{flex-basis:164px}}
 .card:active{transform:scale(.97)}
-@media(hover:hover){.card:hover{transform:scale(1.08);z-index:3}}
-.poster{height:215px;border-radius:6px;display:flex;flex-direction:column;justify-content:flex-end;padding:12px;position:relative;overflow:hidden}
-.poster:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 80% 15%,rgba(255,255,255,.35),transparent 45%),repeating-linear-gradient(115deg,transparent 0 18px,rgba(255,255,255,.05) 18px 20px)}
-.poster b{font-size:21px;line-height:1.05;text-shadow:0 2px 10px #000;position:relative}
-.poster span{font-size:11px;letter-spacing:2px;opacity:.85;position:relative}
-.meta{font-size:12px;color:#b3b3b3;margin-top:6px}
-.topnum{font-size:110px;font-weight:900;color:#141414;-webkit-text-stroke:3px #595959;line-height:.8;align-self:flex-end}
-.topwrap{display:flex;align-items:flex-end}
-.modal{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:80;display:none;align-items:flex-end;justify-content:center}
-.modal.open{display:flex}
-.sheet{background:#181818;width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:14px 14px 0 0}
-.sheet .poster{height:300px;border-radius:0}
-.sheet .body{padding:18px}
-.sheet h2{margin:0 0 8px;font-size:30px}
-.tags{color:#46d369;font-weight:700;font-size:14px}
-.tags i{color:#b3b3b3;font-style:normal;border:1px solid #555;padding:1px 6px;border-radius:3px}
-.close{position:absolute;top:14px;right:14px;background:#181818;color:#fff;border:0;width:38px;height:38px;border-radius:50%;font-size:18px;cursor:pointer;z-index:2}
-.player{position:fixed;inset:0;background:#000;z-index:90;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}
-.player.open{display:flex}
-.player h2{font-size:42px;margin:0 0 10px}
-.bar{width:min(640px,90vw);height:5px;background:#333;border-radius:99px;margin:26px 0;overflow:hidden}
-.bar i{display:block;height:100%;width:0;background:#e50914}
-.profiles{display:flex;gap:14px;padding:6px 16px}
-.prof{text-align:center;cursor:pointer}
-.prof div{width:72px;height:72px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:34px}
-.prof.on div{outline:3px solid #fff}
-footer{color:#737373;font-size:13px;padding:30px 16px;line-height:1.6}
-.hidden{display:none}
-
-@keyframes fadeUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
-@keyframes kenburns{from{background-position:70% 20%}to{background-position:30% 60%}}
-.hero{animation:kenburns 18s ease-in-out infinite alternate}
-.hero>div,.row{animation:fadeUp .7s ease both}
-.row:nth-child(2){animation-delay:.08s}.row:nth-child(3){animation-delay:.16s}.row:nth-child(4){animation-delay:.24s}
-.card{transition:transform .25s cubic-bezier(.2,.9,.3,1.4),box-shadow .25s}
-@media(hover:hover){.card:hover{box-shadow:0 18px 40px rgba(0,0,0,.8)}}
-.prog{height:4px;background:#404040;border-radius:99px;margin-top:8px;overflow:hidden}
-.prog i{display:block;height:100%;background:#e50914}
-.ep{display:flex;gap:14px;padding:14px 0;border-top:1px solid #333;align-items:center}
-.ep .thumb{flex:0 0 110px;height:64px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:22px}
-.ep b{font-size:15px}.ep span{color:#b3b3b3;font-size:13px;display:block;line-height:1.4}
-.controls{display:flex;gap:12px;align-items:center;margin-top:8px}
-.controls button{background:rgba(255,255,255,.12);color:#fff;border:0;border-radius:99px;padding:10px 18px;font-weight:700;cursor:pointer}
-input[type=range]{accent-color:#e50914}
-
-/* StreamFlix design language: retro cinema marquee — warm amber/cream on deep ink, ticket stubs, film grain */
-:root{--ink:#120d08;--ink2:#1d150d;--cream:#f3e5c3;--amber:#e8a33d;--amber2:#c96f1e;--red:#b3402a}
-body{background:var(--ink);color:var(--cream);font-family:Georgia,'Times New Roman',serif}
-body:before{content:"";position:fixed;inset:0;z-index:200;pointer-events:none;opacity:.5;background-image:radial-gradient(rgba(243,229,195,.06) 1px,transparent 1px);background-size:3px 3px}
-header{background:linear-gradient(180deg,rgba(18,13,8,.95),transparent)}
-.logo{color:var(--amber);font-family:Georgia,serif;font-style:italic;letter-spacing:1px;text-shadow:0 0 18px rgba(232,163,61,.45)}
-.logo:before{content:"✦ "}
-nav{color:var(--cream);font-style:italic}
-.search{background:rgba(18,13,8,.8);border:1px solid var(--amber2);color:var(--cream);border-radius:2px;font-family:Georgia,serif}
-.hero{background:linear-gradient(90deg,rgba(18,13,8,.92) 25%,transparent),linear-gradient(0deg,var(--ink),transparent 45%),radial-gradient(circle at 78% 28%,#8a4b16,#2a1608 55%,#120d08);border-bottom:6px dotted var(--amber)}
-.hero h1{font-family:Georgia,serif;font-style:italic;color:var(--cream)}
-.hero p{color:#e8d9b5}
-.btn{border-radius:2px;font-family:Georgia,serif;letter-spacing:.5px}
-.play{background:var(--amber);color:#1d1005;box-shadow:0 4px 0 var(--amber2)}
-.info{background:transparent;color:var(--cream);border:1px solid var(--cream)}
-.row h2{font-family:Georgia,serif;font-style:italic;color:var(--amber);border-bottom:1px solid rgba(232,163,61,.35);padding-bottom:6px;margin-right:16px}
-.poster{border:2px solid rgba(243,229,195,.55);border-radius:3px;box-shadow:0 10px 24px rgba(0,0,0,.6)}
-.poster:after{content:"";position:absolute;left:0;right:0;bottom:26px;border-top:2px dashed rgba(243,229,195,.5)}
-.poster b{font-family:Georgia,serif;font-style:italic}
-.poster span{color:var(--amber);letter-spacing:3px}
-.freebadge{position:absolute;top:10px;left:-4px;background:var(--amber);color:#1d1005;font-weight:900;font-size:12px;letter-spacing:1px;padding:4px 10px;transform:rotate(-3deg);box-shadow:0 3px 8px rgba(0,0,0,.5);z-index:2;font-family:system-ui}
-.meta{color:#cbb98d;font-style:italic}
-.topnum{color:var(--ink);-webkit-text-stroke:3px var(--amber);font-family:Georgia,serif;font-style:italic}
-.sheet{background:var(--ink2);border-top:6px dotted var(--amber);border-radius:4px 4px 0 0}
-.sheet h2{font-family:Georgia,serif;font-style:italic;color:var(--cream)}
-.tags{color:var(--amber)}
-.player{background:#0a0705}
-.player h2{font-family:Georgia,serif;font-style:italic;color:var(--cream)}
-.bar i{background:var(--amber)} .prog i{background:var(--amber)}
-.prof div{border-radius:50%;border:2px dotted var(--amber)}
-.prof.on div{outline:3px solid var(--amber)}
-footer{color:#a68f5f;font-style:italic}
-#frameWrap{width:min(960px,96vw);aspect-ratio:16/9;background:#000;border:3px solid var(--amber);display:none}
-#frameWrap iframe{width:100%;height:100%;border:0}
-
-/* Phone-first layout v2 */
-html{overflow-x:hidden}body{overflow-x:hidden;padding-bottom:78px}
-header{flex-wrap:wrap;row-gap:8px;padding:10px 14px 8px;background:linear-gradient(180deg,rgba(18,13,8,.97) 70%,rgba(18,13,8,.75))}
-.logo{font-size:24px;flex:0 0 auto}
-.search{flex:1 1 140px;min-width:0;width:auto;min-height:44px;font-size:16px}
-nav{display:flex;order:3;flex:1 1 100%;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0 4px}
-nav::-webkit-scrollbar{display:none}
-nav button{background:#2a1e10;color:var(--cream);border:1px solid rgba(232,163,61,.5);border-radius:99px;padding:10px 18px;min-height:44px;font-family:Georgia,serif;font-style:italic;font-size:15px;cursor:pointer;white-space:nowrap}
-nav button.on{background:var(--amber);color:#1d1005;font-weight:800}
-.hero{min-height:0;padding:148px 16px 34px}
-.hero h1{font-size:clamp(34px,9vw,56px);overflow-wrap:break-word}
-.hero p{font-size:16px}
-.hero .btn{min-height:52px;margin:0 8px 10px 0}
-main{margin-top:0}
-.row{margin:18px 0}
-.row h2{font-size:20px;line-height:1.25}
-.strip{scroll-snap-type:x proximity;padding-bottom:16px}
-.card{flex:0 0 136px;scroll-snap-align:start}
-.poster{height:196px;padding:10px}
-.poster b{font-size:18px;overflow-wrap:break-word}
-.meta{font-size:12.5px;line-height:1.35}
-#bottomnav{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;background:rgba(18,13,8,.98);border-top:2px dotted var(--amber);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
-#bottomnav button{flex:1;background:none;border:0;color:var(--cream);font-family:Georgia,serif;font-style:italic;font-size:13px;min-height:54px;cursor:pointer;border-radius:8px}
-#bottomnav button.on{color:var(--amber);font-weight:800}
-#bottomnav button span{display:block;font-size:20px;line-height:1.1}
-.sheet .body{padding-bottom:96px}
-.controls{flex-wrap:wrap;justify-content:center}
-.controls button{min-height:44px}
-.player{padding:64px 12px 90px;justify-content:flex-start;overflow-y:auto}
-.player h2{font-size:clamp(26px,7vw,42px);overflow-wrap:break-word}
-#frameWrap{width:100%}
-footer{padding-bottom:24px}
-@media(min-width:700px){body{padding-bottom:0}#bottomnav{display:none}.hero{padding-top:150px;min-height:64vh}.card{flex-basis:152px}.poster{height:215px}nav{order:0;flex:0 1 auto}.search{flex:0 0 190px}}
+.poster{aspect-ratio:2/3;border-radius:16px;display:flex;flex-direction:column;justify-content:flex-end;padding:12px;position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.08)}
+.poster:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 82% 12%,rgba(255,255,255,.38),transparent 46%),repeating-linear-gradient(125deg,transparent 0 16px,rgba(255,255,255,.05) 16px 18px)}
+.poster b{font-size:19px;line-height:1.05;text-shadow:0 2px 10px #000;position:relative}
+.poster .yr{position:relative;color:rgba(255,255,255,.85);font-size:11px;font-weight:800;letter-spacing:2px;margin-bottom:5px}
+.badge{position:absolute;top:9px;left:9px;z-index:2;background:var(--acc);color:var(--accink);font-size:10px;font-weight:900;letter-spacing:.6px;padding:4px 8px;border-radius:99px}
+.badge.free{background:#fff;color:#0a1119}
+.meta{font-size:12px;color:var(--mut);margin-top:7px;line-height:1.35}
+.meta b{color:var(--ink);font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prog{height:5px;background:#26384a;border-radius:99px;margin-top:8px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--acc)}
+.more{display:block;margin:18px auto;border:1px solid var(--line);background:var(--panel2);color:#fff;border-radius:99px;padding:14px 30px;font-weight:900;min-height:50px}
+.empty{color:var(--mut);padding:10px 16px;line-height:1.6}
+.profiles{display:flex;gap:14px;padding:4px 16px;flex-wrap:wrap}
+.prof{text-align:center;cursor:pointer;color:var(--mut);font-size:13px;font-weight:700}
+.prof div{width:62px;height:62px;border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:30px;margin-bottom:6px;border:3px solid transparent}
+.prof.on{color:#fff}.prof.on div{border-color:var(--acc)}
+footer{color:var(--mut);font-size:13px;line-height:1.65;padding:8px 16px 110px;max-width:760px}
+@media(min-width:900px){footer{padding-bottom:40px}}
+/* bottom tabs */
+#bottomnav{position:fixed;left:0;right:0;bottom:0;z-index:58;display:flex;background:rgba(10,17,25,.97);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+#bottomnav button{flex:1;background:none;border:0;color:var(--mut);font-size:10px;font-weight:800;padding:9px 0 8px;min-height:56px}
+#bottomnav button span{display:block;font-size:21px;margin-bottom:2px}
+#bottomnav button.on{color:var(--acc)}
+/* detail sheet */
+#modal{position:fixed;inset:0;z-index:80;background:var(--bg);display:none;overflow-y:auto}
+#modal.open{display:block}
+.sheet{max-width:820px;margin:0 auto;padding-bottom:60px}
+.backdrop{min-height:46svh;display:flex;align-items:flex-end;position:relative;padding:20px}
+.backdrop:before{content:"";position:absolute;inset:0;background:linear-gradient(0deg,var(--bg),transparent 60%)}
+.backdrop h2{position:relative;font-size:clamp(34px,8vw,54px);margin:0;line-height:1;text-shadow:0 4px 24px #000}
+.close{position:absolute;top:calc(12px + env(safe-area-inset-top));right:14px;z-index:5;width:44px;height:44px;border-radius:50%;border:0;background:rgba(7,11,16,.75);color:#fff;font-size:18px}
+.sheet .body{padding:6px 20px}
+.tags{color:var(--mut);font-weight:700}
+.tags i{font-style:normal;border:1px solid var(--line);border-radius:6px;padding:2px 7px;margin-left:6px;font-size:12px}
+.note{color:var(--acc);font-weight:800;line-height:1.55}
+.note.dim{color:var(--mut);font-weight:600}
+.official a{display:block;background:var(--panel2);color:#fff;border:1px solid var(--line);border-radius:14px;padding:15px 16px;margin:9px 0;text-decoration:none;font-weight:800;min-height:52px}
+.official a:active{border-color:var(--acc)}
+.ep{display:flex;gap:14px;padding:14px 0;border-top:1px solid var(--line);align-items:center}
+.ep .thumb{flex:0 0 104px;height:62px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px}
+.ep span{color:var(--mut);display:block;font-size:13px;margin-top:4px;line-height:1.45}
+/* player */
+#player{position:fixed;inset:0;z-index:90;background:#000;display:none;overflow-y:auto;padding:calc(14px + env(safe-area-inset-top)) 16px 40px}
+#player.open{display:block}
+#player .brand{color:var(--acc);font-weight:900;letter-spacing:2px}
+#frameWrap{display:none;margin:14px 0}
+#frameWrap iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:14px;background:#000}
+.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.controls button{background:var(--panel2);color:#fff;border:1px solid var(--line);border-radius:99px;padding:12px 18px;font-weight:800;min-height:48px}
+.bar{height:6px;background:#26384a;border-radius:99px;overflow:hidden;margin-top:16px}
+.bar i{display:block;height:100%;width:0;background:var(--acc)}
 </style></head><body>
-<header><div class="logo">StreamFlix</div>
-<nav id="topnav"><button data-v="home" class="on" onclick="goView('home')">🏠 Home</button><button data-v="new" onclick="goView('new')">🔥 New</button><button data-v="movie" onclick="goView('movie')">🎬 Movies</button><button data-v="tv" onclick="goView('tv')">📺 TV Shows</button><button data-v="free" onclick="goView('free')">🎟 Free</button><button data-v="list" onclick="goView('list')">♥ My List</button></nav>
-<input class="search" id="search" placeholder="🔍 Search titles"></header>
+<nav id="rail">
+ <div class="mark">E<em style="color:#fff;font-style:normal">F</em></div>
+ <button data-v="home" class="on" onclick="goView('home')"><span>⌂</span>Home</button>
+ <button data-v="new" onclick="goView('new')"><span>🔥</span>New</button>
+ <button data-v="movie" onclick="goView('movie')"><span>🎬</span>Movies</button>
+ <button data-v="tv" onclick="goView('tv')"><span>📺</span>TV</button>
+ <button data-v="free" onclick="goView('free')"><span>▶</span>Free</button>
+ <button data-v="list" onclick="goView('list')"><span>♥</span>My List</button>
+</nav>
+<header>
+ <div><div class="logo">EDGE<em>FLIX</em></div><div class="tag">Free first. New first.</div></div>
+ <input id="search" type="search" placeholder="Search movies &amp; shows" aria-label="Search titles">
+ <button id="searchBtn" onclick="toggleSearch()" aria-label="Search">🔍</button>
+</header>
 
-<section class="hero" id="hero">
-<div><div style="letter-spacing:3px;font-size:13px;color:#e8a33d">✦ NOW SHOWING — FREE ✦</div>
-<h1>Wing It! (2023)</h1>
-<p id="stats" style="color:#e8a33d;font-weight:700"></p><p>New stuff first: modern movies &amp; shows that play free right here — plus a Find It Free button on every new catalog title for Tubi, Pluto TV, Plex &amp; more official free apps.</p>
-<button class="btn play" onclick="playArchive('wing_it')">▶ Play Free</button>
-<button class="btn info" onclick="openArchive('wing_it')">ⓘ More Info</button></div>
-</section>
-
+<section id="hero" aria-label="Featured new and modern free titles"></section>
+<div id="chips"></div>
 <main id="rows"></main>
-<footer>StreamFlix — your personal cinema. 🔥 <b>NEW &amp; MODERN</b> titles are modern Creative Commons / open movies &amp; series that play free here. 🎟 <b>FREE</b> classics are public-domain titles from the Internet Archive. New catalog movies/shows have a <b>Find It Free (Official)</b> button for Tubi, Pluto TV, Plex, Freevee &amp; YouTube Movies — free with ads, availability changes. My List is saved on this device.</footer>
+<footer><b style="color:#fff">EdgeFlix</b> — Jared's own cinema. 🔥 <b>NEW</b> titles are modern Creative Commons / open movies &amp; series that play free right here. <b>FREE</b> classics are public-domain titles from the Internet Archive. New catalog movies &amp; shows are catalog previews with a <b>Find It Free (Official)</b> button for Tubi, Pluto TV, Plex, Freevee &amp; YouTube Movies — free with ads on official apps, availability changes. My List is saved on this device.</footer>
 
-<div id="bottomnav"><button data-v="home" class="on" onclick="goView('home')"><span>🏠</span>Home</button><button data-v="new" onclick="goView('new')"><span>🔥</span>New</button><button data-v="tv" onclick="goView('tv')"><span>📺</span>TV Shows</button><button data-v="list" onclick="goView('list')"><span>♥</span>My List</button><button onclick="goSearch()"><span>🔍</span>Search</button></div>
-<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
-<div class="player" id="player">
-<button class="close" onclick="closePlayer()" style="left:14px;right:auto;width:auto;border-radius:2px;padding:0 14px;background:#e8a33d;color:#1d1005;font-weight:800">← Back</button><button class="close" onclick="closePlayer()">✕</button>
-<div style="letter-spacing:3px;color:#e8a33d;font-weight:900;font-style:italic">✦ StreamFlix</div>
-<h2 id="pTitle"></h2><div id="pSub" style="color:#cbb98d"></div><div id="frameWrap"></div>
-<div class="bar"><i id="pBar"></i></div>
-<div class="controls"><button onclick="seek(-10)">⏪ 10s</button><button class="btn play" id="pBtn" onclick="togglePlay()">⏸ Pause</button><button onclick="seek(10)">10s ⏩</button><label style="color:#b3b3b3">🔊 <input type="range" min="0" max="100" value="80"></label><button onclick="document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen()">⛶ Full</button></div>
-<p id="pNote" style="color:#a68f5f;font-style:italic">Catalog preview</p>
+<nav id="bottomnav">
+ <button data-v="home" class="on" onclick="goView('home')"><span>⌂</span>Home</button>
+ <button data-v="new" onclick="goView('new')"><span>🔥</span>New</button>
+ <button data-v="movie" onclick="goView('movie')"><span>🎬</span>Movies</button>
+ <button data-v="tv" onclick="goView('tv')"><span>📺</span>TV</button>
+ <button data-v="list" onclick="goView('list')"><span>♥</span>My List</button>
+</nav>
+
+<div id="modal"><div class="sheet" id="sheet"></div></div>
+<div id="player">
+ <button class="close" onclick="closePlayer()" aria-label="Close player">✕</button>
+ <div class="brand">EDGEFLIX</div>
+ <h2 id="pTitle" style="margin:8px 0 4px"></h2>
+ <div id="pSub" style="color:var(--mut)"></div>
+ <div id="frameWrap"></div>
+ <div class="bar" id="pBarWrap"><i id="pBar"></i></div>
+ <div class="controls" id="pControls">
+  <button onclick="seek(-10)">⏪ 10s</button>
+  <button id="pBtn" onclick="togglePlay()">⏸ Pause</button>
+  <button onclick="seek(10)">10s ⏩</button>
+  <button onclick="document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen()">⛶ Fullscreen</button>
+  <button onclick="closePlayer()">← Back</button>
+ </div>
+ <p id="pNote" style="color:var(--mut);line-height:1.6"></p>
 </div>
 
 <script>
@@ -170,7 +172,7 @@ const EXTRA=[["The Godfather", 1972, "Crime", "R"], ["The Godfather Part II", 19
 const PALETTES=[['#1a0533','#e50914'],['#082f49','#38bdf8'],['#451a03','#f97316'],['#052e16','#22c55e'],['#831843','#ec4899'],['#1e3a8a','#facc15'],['#111827','#9ca3af'],['#4a044e','#f0abfc'],['#134e4a','#5eead4'],['#450a0a','#fb923c']];
 EXTRA.forEach((e,i)=>{if(TITLES.some(t=>t.title===e[0]))return;
  const pal=PALETTES[(e[0].length*7+e[1])%PALETTES.length];
- TITLES.push({id:TITLES.length,title:e[0],year:e[1],rating:e[3],dur:'Movie',genre:e[2],row:'movies',desc:e[0]+' ('+e[1]+') — a '+e[2].toLowerCase()+' favorite from the StreamFlix catalog. Tap Play for the demo player.',c1:pal[0],c2:pal[1]})});
+ TITLES.push({id:TITLES.length,title:e[0],year:e[1],rating:e[3],dur:'Movie',genre:e[2],row:'movies',desc:e[0]+' ('+e[1]+') — a '+e[2].toLowerCase()+' favorite from the EdgeFlix catalog. Tap Play for the demo player.',c1:pal[0],c2:pal[1]})});
 
 
 const FREE=[
@@ -215,98 +217,169 @@ MOVIEEXTRA.forEach(e=>{if(TITLES.some(t=>t.title===e[0]))return;const pal=PALETT
 const MODERN=[["Wing It!", 2023, "Animation", "movie", "wing_it", "Blender Studio's 2023 open movie \u2014 a dog, a cat, and a runaway airplane. Brand new, free, plays right here."], ["Charge", 2022, "Sci-Fi", "movie", "charge_202601", "Blender Studio 2022 \u2014 an old robot fights to keep his memories alive."], ["Sprite Fright", 2021, "Horror", "movie", "sprite-fright", "Blender Studio 2021 \u2014 teens in the woods meet cute mushroom sprites. It goes bad fast."], ["Coffee Run", 2020, "Animation", "movie", "coffee-run", "Blender Studio 2020 \u2014 a girl's run for coffee turns into a trip through her past relationships."], ["Spring", 2019, "Fantasy", "movie", "springopenmovie", "Blender Studio 2019 \u2014 a shepherd girl and her dog face ancient spirits to keep the cycle of life turning."], ["Hero", 2018, "Animation", "movie", "hero_20260106", "Blender Studio 2018 \u2014 a grease-pencil tribute to classic anime, drawn in 2D/3D."], ["The Daily Dweebs", 2017, "Animation", "movie", "the-daily-dweebs-poster", "Blender Studio 2017 \u2014 two cartoon dweebs, one very bad morning."], ["Agent 327: Operation Barbershop", 2017, "Action", "movie", "agent327operationbarbershop", "Blender Studio 2017 \u2014 a secret agent's haircut turns into a full spy fight."], ["Caminandes 3: Llamigos", 2016, "Animation", "movie", "CaminandesLlamigos", "Blender 2016 \u2014 Koro the llama vs. a penguin over the last berry."], ["Cosmos Laundromat", 2015, "Sci-Fi", "movie", "CosmosLaundromatFirstCycle", "Blender 2015 \u2014 a suicidal sheep gets offered a different life in a cosmic laundromat. Adult themes."], ["Glass Half", 2015, "Animation", "movie", "GlassHalf1080p", "Blender 2015 \u2014 two art critics fight over paintings in a gallery."], ["Caminandes 2: Gran Dillama", 2013, "Animation", "movie", "Caminandes2GranDillama", "Blender 2013 \u2014 Koro the llama chases the armadillo across the road."], ["Caminandes 1: Llama Drama", 2013, "Animation", "movie", "Caminandes1LlamaDrama", "Blender 2013 \u2014 a llama, a fence, and one berry just out of reach."], ["Tears of Steel", 2012, "Sci-Fi", "movie", "Tears-of-Steel", "Blender 2012 live-action sci-fi \u2014 scientists in Amsterdam try to stop a robot invasion from the past."], ["Pioneer One S1E1: Earthfall", 2011, "Sci-Fi", "tv", "pioneer-one-ep.-1-earthfall-pilot", "2011 sci-fi series \u2014 a capsule crashes in Montana with a man claiming to be from a Soviet Mars mission."], ["Pioneer One S1E2: The Man from Mars", 2011, "Sci-Fi", "tv", "pioneer-one-ep.-2-the-man-from-mars_202608", "2011 \u2014 the investigation into the man from Mars deepens."], ["Pioneer One S1E3: Alone in the Night", 2011, "Sci-Fi", "tv", "pioneer-one-ep.-3-alone-in-the-night", "2011 \u2014 secrets, surveillance, and a cosmonaut who shouldn't exist."], ["Pioneer One S1E4: Triangular Diploma", 2011, "Sci-Fi", "tv", "pioneer-one-ep.-4-triangular-diploma", "2011 \u2014 the conspiracy around Pioneer One widens."], ["Pioneer One S1E5: Sea Change", 2011, "Sci-Fi", "tv", "pioneer-one-ep.-5-sea-change", "2011 \u2014 loyalties shift as the truth gets closer."], ["Pioneer One S1E6: War of the World", 2011, "Sci-Fi", "tv", "pioneer-one-ep.-6-war-of-the-world-3mp-4_202608", "2011 \u2014 season finale: the Pioneer One story breaks wide open."], ["Sintel", 2010, "Fantasy", "movie", "Sintel-ThirdOpenMovieByBlenderFoundation", "Blender 2010 \u2014 a girl crosses deserts and mountains searching for the baby dragon she lost."], ["Valkaama", 2010, "Drama", "movie", "valkaama", "2010 open-source feature film \u2014 a young man in Finland searches for his roots. Full movie, Creative Commons."], ["The Yes Men Fix the World", 2009, "Documentary", "movie", "TheYesMenFixTheWorldP2pEdition", "2009 \u2014 two pranksters impersonate corporate executives to expose greed. Full documentary."], ["Big Buck Bunny", 2008, "Animation", "movie", "BigBuckBunny_124", "Blender 2008 \u2014 a giant gentle bunny gets revenge on three bullying rodents."], ["Sita Sings the Blues", 2008, "Animation", "movie", "Sita_Sings_the_Blues", "2008 \u2014 Nina Paley's award-winning animated musical retelling of the Ramayana. Full movie."], ["RiP!: A Remix Manifesto", 2008, "Documentary", "movie", "rip_a_remix_manifesto", "2008 \u2014 Girl Talk, remix culture, and the fight over who owns music. Full documentary."], ["Good Copy Bad Copy", 2007, "Documentary", "movie", "Good_Copy_Bad_Copy-film", "2007 \u2014 copyright, piracy and creativity around the world. Full documentary."], ["Elephants Dream", 2006, "Sci-Fi", "movie", "ElephantsDream", "2006 \u2014 the first open movie ever made: two travelers inside a strange infinite machine."], ["Steal This Film", 2006, "Documentary", "movie", "steal-this-film-part-1", "2006 \u2014 the Pirate Bay story and the war over file sharing."], ["Pure Pwnage Ep.6", 2005, "Comedy", "tv", "Pure_Pwnage_106", "2005 \u2014 more pro-gamer chaos with Jeremy and Doug."], ["Pure Pwnage Ep.7", 2005, "Comedy", "tv", "Pure_Pwnage_107", "2005 \u2014 Jeremy's gaming life rolls on."], ["Pure Pwnage Ep.1: Life of a Pro Gamer", 2004, "Comedy", "tv", "Pure_Pwnage_101", "2004 gaming comedy series \u2014 Jeremy, pro gamer, explains his life."], ["Pure Pwnage Ep.2: Girls", 2004, "Comedy", "tv", "Pure_Pwnage_102", "2004 \u2014 Jeremy tries to understand girls. It does not go well."], ["Pure Pwnage Ep.3: FPS Doug", 2004, "Comedy", "tv", "Pure_Pwnage_103", "2004 \u2014 meet FPS Doug. Boom, headshot."], ["Pure Pwnage Ep.4: Pwn or Be Pwned", 2004, "Comedy", "tv", "Pure_Pwnage_104", "2004 \u2014 Jeremy defends his pro-gamer honor."], ["Pure Pwnage Ep.5: M8s", 2004, "Comedy", "tv", "Pure_Pwnage_105", "2004 \u2014 mates, games, and Jeremy being Jeremy."]];
 MODERN.forEach(e=>{const pal=PALETTES[(e[0].length*5+e[1])%PALETTES.length];
  TITLES.push({id:TITLES.length,title:e[0],year:e[1],rating:'NR',dur:e[3]==='tv'?'Episode':'Movie',genre:e[2],kind:e[3],row:'modern',modern:true,desc:e[5],c1:pal[0],c2:pal[1],archive:e[4]})});
-const ROWS=[["modern","🔥 New & Modern — Free, Press Play"],["trending","🔥 Trending Now — New Movies & Shows"],["movies","Movies"],["tv","TV Shows"],["action","Action & Adventure"],["comedy","Comedies"],["drama","Dramas"],["free","🎟 Classic Movies — Free Public Domain"],["freetv","📺 Classic TV & Cartoons — Free"],["top10","Top 10 Today"],["continue","Continue Watching for Jared"],["mylist","My List"]];
+
+const ROWS=[["modern","🔥 New & Modern — Free, Press Play"],["trending","Trending Now"],["movies","Movies"],["tv","TV Shows"],["action","Action & Adventure"],["comedy","Comedies"],["drama","Dramas"],["free","Classic Movies — Free"],["freetv","Classic TV & Cartoons — Free"],["top10","Top 10 Today"],["mylist","My List"]];
 let myList=JSON.parse(localStorage.getItem('streamflix-list')||'[]');
-let browse='';
 let profile=localStorage.getItem('streamflix-profile')||'Jared';
+let view='home',chip='',shown=120,heroIdx=0,heroTimer=null;
 const $=id=>document.getElementById(id);
-function poster(t){return `<div class="poster" style="background:linear-gradient(160deg,${t.c2},${t.c1} 70%)">${t.modern?'<div class="freebadge">🔥 NEW '+t.year+'</div>':t.archive?'<div class="freebadge">🎟 FREE</div>':''}<span>${t.modern?'NEW & MODERN • FREE':t.archive?'ADMIT ONE • FREE':'STREAMFLIX'}</span><b>${t.title}</b></div>`}
-function card(t,top){return `<div class="card" onclick="openTitle(${t.id})">${top?`<div class="topwrap"><div class="topnum">${top}</div><div style="flex:1">${poster(t)}</div></div>`:poster(t)}<div class="meta">${t.year} • ${t.rating} • ${t.genre}</div></div>`}
-
-function browseBar(){
- const genres=[...new Set(TITLES.map(t=>t.genre))].sort();
- const decades=[...new Set(TITLES.map(t=>Math.floor(t.year/10)*10))].sort();
- const chip=(label,val)=>`<button onclick="setBrowse('${val}')" style="background:${browse===val?'#e8a33d':'#2a1e10'};color:${browse===val?'#1d1005':'#f3e5c3'};border:0;border-radius:99px;padding:9px 16px;font-weight:700;cursor:pointer;white-space:nowrap">${label}</button>`;
- return `<section class="row"><h2>Browse ${TITLES.length} titles — ${TITLES.filter(t=>t.archive).length} free & playable</h2>
- <div class="strip">${chip('All','')}${chip('🔥 New & Modern','new')}${chip('🆕 Newest First','newest')}${chip('🎟 Free & Playable','free')}${chip('🎬 Movies','movie')}${chip('📺 TV Shows','tv')}${chip('♥ My List','list')}${genres.map(g=>chip(g,'g:'+g)).join('')}</div>
- <div class="strip">${decades.map(d=>chip(d+'s','d:'+d)).join('')}${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(l=>chip(l,'a:'+l)).join('')}</div></section>`;
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+function poster(t){
+ const badge=t.modern?`<div class="badge">🔥 NEW</div>`:t.archive?`<div class="badge free">FREE ▶</div>`:'';
+ return `<div class="poster" style="background:linear-gradient(165deg,${t.c2},${t.c1} 72%)">${badge}<div class="yr">${t.year} • ${esc(t.genre).toUpperCase()}</div><b>${esc(t.title)}</b></div>`;
 }
-function setBrowse(v){browse=browse===v?'':v;render($('search').value)}
-
-function render(filter=''){
- const f=filter.trim().toLowerCase();
- let h=`<section class="row"><h2>Who's watching?</h2><div class="profiles">`+
- [['Jared','😎','#e50914'],['Family','🍿','#2563eb'],['Kids','🧸','#f59e0b'],['Guest','👤','#16a34a']]
- .map(p=>`<div class="prof ${profile===p[0]?'on':''}" onclick="setProfile('${p[0]}')"><div style="background:${p[2]}">${p[1]}</div><div style="width:auto;height:auto;background:none;font-size:14px;margin-top:6px">${p[0]}</div></div>`).join('')+`</div></section>`;
- h+=browseBar();
- if(f||browse){let hits=TITLES.filter(t=>(t.title+' '+t.genre).toLowerCase().includes(f));
-  if(browse==='new')hits=hits.filter(t=>t.modern);
-  if(browse==='newest')hits=hits.slice().sort((a,b)=>b.year-a.year);
-  if(browse==='free')hits=hits.filter(t=>t.archive);
-  if(browse==='movie')hits=hits.filter(t=>t.kind==='movie');
-  if(browse==='tv')hits=hits.filter(t=>t.kind==='tv');
-  if(browse==='list')hits=hits.filter(t=>myList.includes(t.id));
-  if(browse.startsWith('g:'))hits=hits.filter(t=>t.genre===browse.slice(2));
-  if(browse.startsWith('d:'))hits=hits.filter(t=>Math.floor(t.year/10)*10===+browse.slice(2));
-  if(browse.startsWith('a:'))hits=hits.filter(t=>t.title.replace(/^The /,'').startsWith(browse.slice(2)));
-  h+=`<section class="row"><h2>${browse?({new:'🔥 New & Modern',newest:'🆕 Newest First',free:'🎟 Free & Playable',movie:'🎬 Movies',tv:'📺 TV Shows',list:'♥ My List'}[browse]||browse.slice(2))+' — ':''}${filter?'Results for “'+filter+'” — ':''}${hits.length} titles</h2><div class="strip">${hits.slice(0,160).map(t=>card(t)).join('')||'<p style="color:#b3b3b3">No titles found.</p>'}</div></section>`;
- }else{
+function card(t){
+ return `<div class="card" onclick="openTitle(${t.id})">${poster(t)}<div class="meta"><b>${esc(t.title)}</b>${t.year} • ${t.rating} • ${esc(t.genre)}${t.archive?' • <span style="color:var(--acc);font-weight:800">Plays free</span>':''}</div></div>`;
+}
+/* hero carousel: modern free titles */
+const HERO=TITLES.filter(t=>t.modern).slice(0,5);
+function renderHero(){
+ $('hero').innerHTML=HERO.map((t,i)=>`<div class="slide${i===heroIdx?' on':''}">
+  <div class="bg" style="background:radial-gradient(circle at 78% 22%,${t.c2},${t.c1} 58%,#000)"></div>
+  <div class="cap"><div class="kicker">🔥 New &amp; Modern — Free</div>
+  <h1>${esc(t.title)}</h1><p>${esc(t.desc)}</p>
+  <button class="btn play" onclick="playTitle(${t.id})">▶ Play Free</button>
+  <button class="btn ghost" onclick="openTitle(${t.id})">More Info</button></div></div>`).join('')
+  +`<div id="stats"></div><div id="dots">${HERO.map((t,i)=>`<button class="${i===heroIdx?'on':''}" onclick="heroGo(${i})" aria-label="Featured ${i+1}"></button>`).join('')}</div>`;
+ $('stats').textContent=TITLES.filter(t=>t.archive).length+' free playable • '+TITLES.length+' titles';
+}
+function heroGo(i){heroIdx=(i+HERO.length)%HERO.length;renderHero();heroAuto();}
+function heroAuto(){clearInterval(heroTimer);heroTimer=setInterval(()=>{if(view==='home'&&!$('search').value){heroIdx=(heroIdx+1)%HERO.length;renderHero();}},5500);}
+let touchX=null;
+document.addEventListener('touchstart',e=>{if(e.target.closest('#hero'))touchX=e.touches[0].clientX;},{passive:true});
+document.addEventListener('touchend',e=>{if(touchX===null||!e.target.closest('#hero'))return;const dx=e.changedTouches[0].clientX-touchX;touchX=null;if(Math.abs(dx)>45)heroGo(heroIdx+(dx<0?1:-1));},{passive:true});
+/* sticky filter chips */
+function renderChips(){
+ const genres=[...new Set(TITLES.map(t=>t.genre))].sort();
+ const base=[['All',''],['🔥 New','new'],['🆕 Newest','newest'],['▶ Free','free'],['🎬 Movies','movie'],['📺 TV','tv'],['♥ My List','list']];
+ $('chips').innerHTML=base.concat(genres.map(g=>[g,'g:'+g]))
+  .map(c=>`<button class="${chip===c[1]?'on':''}" onclick="setChip('${c[1].replace(/'/g,"\\'")}')">${c[0]}</button>`).join('');
+}
+function setChip(v){chip=chip===v?'':v;shown=120;render();}
+function filtered(){
+ const f=$('search').value.trim().toLowerCase();
+ let hits=TITLES.filter(t=>(t.title+' '+t.genre+' '+t.year).toLowerCase().includes(f));
+ const mode=chip||(view==='home'?'':view);
+ if(mode==='new')hits=hits.filter(t=>t.modern);
+ else if(mode==='newest')hits=hits.slice().sort((a,b)=>b.year-a.year);
+ else if(mode==='free')hits=hits.filter(t=>t.archive);
+ else if(mode==='movie')hits=hits.filter(t=>t.kind==='movie');
+ else if(mode==='tv')hits=hits.filter(t=>t.kind==='tv');
+ else if(mode==='list')hits=hits.filter(t=>myList.includes(t.id));
+ else if(mode.startsWith('g:'))hits=hits.filter(t=>t.genre===mode.slice(2));
+ return hits;
+}
+const VIEWTITLES={new:'🔥 New & Modern — Free',newest:'🆕 Newest First',free:'▶ Free & Playable',movie:'🎬 Movies',tv:'📺 TV Shows',list:'♥ My List'};
+function profilesHTML(){
+ return `<section><h2>Who's watching?</h2><div class="profiles">`+
+ [['Jared','😎','#0e7490'],['Family','🍿','#2563eb'],['Kids','🧸','#d97706'],['Guest','👤','#16a34a']]
+ .map(p=>`<div class="prof ${profile===p[0]?'on':''}" onclick="setProfile('${p[0]}')"><div style="background:${p[2]}">${p[1]}</div>${p[0]}</div>`).join('')+`</div></section>`;
+}
+function render(){
+ renderChips();
+ const searching=$('search').value.trim();
+ $('hero').style.display=(view==='home'&&!searching&&!chip)?'flex':'none';
+ let h='';
+ if(view==='home'&&!searching&&!chip){
+  const cont=[TITLES[5],TITLES[10],TITLES[1],TITLES[13],TITLES[22]].filter(Boolean);
+  h+=`<section><h2>Continue Watching <small>for ${esc(profile)}</small></h2><div class="strip">`+
+   cont.map((t,i)=>`<div class="card" onclick="openTitle(${t.id})"><div style="position:relative">${poster(t)}<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:42px;text-shadow:0 4px 18px #000">▶</div></div><div class="prog"><i style="width:${[72,45,88,23,61][i]}%"></i></div><div class="meta"><b>${esc(t.title)}</b>${[72,45,88,23,61][i]}% watched</div></div>`).join('')+`</div></section>`;
   for(const [key,label] of ROWS){
    let items;
    if(key==='top10')items=TITLES.slice(0,10);
    else if(key==='mylist')items=TITLES.filter(t=>myList.includes(t.id));
-   else if(key==='continue')items=[TITLES[5],TITLES[10],TITLES[1],TITLES[13],TITLES[22]];
    else if(key==='trending')items=TITLES.filter(t=>t.row==='trending').concat(TITLES.slice(0,4));
    else items=TITLES.filter(t=>t.row===key);
-   if(!items.length&&key==='mylist')continue;
-   const shown=(key==='modern'||key==='free'||key==='freetv'||key==='mylist')?items:items.slice(0,28);
-   h+=`<section class="row"><h2>${label}${items.length>shown.length?' ('+items.length+')':''}</h2><div class="strip">${shown.map((t,i)=>key==='continue'?`<div class="card" onclick="playTitle(${t.id})"><div style="position:relative">${poster(t)}<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:44px;text-shadow:0 4px 18px #000">▶</div></div><div class="prog"><i style="width:${[72,45,88,23,61][i]}%"></i></div><div class="meta">${t.title} • ${[72,45,88,23,61][i]}% watched</div></div>`:card(t,key==='top10'?i+1:0)).join('')}</div></section>`;
-  }}
+   if(!items.length)continue;
+   const cap=(key==='modern'||key==='free'||key==='freetv'||key==='mylist')?items:items.slice(0,28);
+   h+=`<section><h2>${label}<small>${items.length} titles</small></h2><div class="strip">${cap.map(card).join('')}</div></section>`;
+  }
+  h+=profilesHTML();
+ }else{
+  const hits=filtered();
+  const mode=chip||view;
+  const title=searching?`Results for “${esc(searching)}”`:(VIEWTITLES[mode]||esc(mode.replace(/^g:/,'')));
+  h+=`<section style="margin-top:74px"><h2>${title}<small>${hits.length} titles</small></h2>`;
+  if(view==='list'&&!chip&&!searching)h+=profilesHTML();
+  h+=hits.length?`<div class="grid">${hits.slice(0,shown).map(card).join('')}</div>`+
+   (hits.length>shown?`<button class="more" onclick="shown+=120;render()">Show more (${hits.length-shown} left)</button>`:'')
+   :`<p class="empty">${view==='list'&&!searching?'Your list is empty. Tap + My List on any title and it lands here.':'No titles found. Try another search.'}</p>`;
+  h+=`</section>`;
+ }
  $('rows').innerHTML=h;
 }
-function setProfile(p){profile=p;localStorage.setItem('streamflix-profile',p);render($('search').value)}
-function officialLinks(t){const q=encodeURIComponent(t.title);
- const links=[['Tubi (free with ads)','https://tubitv.com/search/'+q],['Pluto TV (free with ads)','https://pluto.tv/en/search?query='+q],['Plex (free with ads)','https://watch.plex.tv/search?q='+q],['Amazon / Freevee','https://www.amazon.com/s?k='+q+'+freevee'],['YouTube Movies (free with ads)','https://www.youtube.com/results?search_query='+q+'+full+movie+free']];
- return `<div id="official" style="margin:18px 0"><h3 style="margin:0 0 8px">🔎 Find it free (official)</h3><p style="color:#a68f5f;font-style:italic;margin:0 0 10px">Free with ads on official apps — availability changes, so check each one.</p>`+links.map(l=>`<a href="${l[1]}" target="_blank" rel="noopener" style="display:block;background:#2a1e10;color:#f3e5c3;border:1px solid #e8a33d;border-radius:10px;padding:13px 16px;margin:8px 0;text-decoration:none;font-weight:700">▶ ${l[0]} — search “${t.title}”</a>`).join('')+`</div>`}
-function openTitle(id){const t=TITLES[id],inList=myList.includes(id);
- $('sheet').innerHTML=`<div style="position:relative">${poster(t)}<button class="close" onclick="closeModal()">✕</button></div>
- <div class="body"><h2>${t.title}</h2>
- <p class="tags">97% Match <i>${t.rating}</i> <i>${t.dur}</i> <i>HD</i></p>
- <p style="color:#b3b3b3">${t.year} • ${t.genre}</p><p style="line-height:1.55">${t.desc}</p>
- ${t.modern?'<p style="color:#e8a33d;font-weight:700">🔥 New &amp; modern ('+t.year+') — free Creative Commons / open movie, no commercials, plays right here</p>':t.archive?'<p style="color:#e8a33d;font-weight:700">🎟 Watch free — public domain, no commercials</p>':'<p style="color:#a68f5f;font-style:italic">Catalog preview — find it free on official apps below</p>'}
- ${t.archive?`<button class="btn play" onclick="playTitle(${id})">▶ Play Free</button>`:`<button class="btn play" onclick="document.getElementById('official').scrollIntoView({behavior:'smooth'})">🔎 Find It Free (Official)</button>`}
- ${t.archive?'':officialLinks(t)}
- <button class="btn info" onclick="toggleList(${id})">${inList?'✓ In My List':'+ My List'}</button>
- ${t.dur.includes('Season')||t.dur.includes('Part')?`<h3 style="margin:24px 0 4px">Episodes</h3>`+[1,2,3].map(n=>`<div class="ep"><div class="thumb" style="background:linear-gradient(140deg,${t.c2},${t.c1})">▶</div><div><b>${n}. Episode ${n}</b><span>${42+n*3}m • The story deepens as new alliances form and old secrets surface.</span></div></div>`).join(''):''}
+function setProfile(p){profile=p;localStorage.setItem('streamflix-profile',p);render();}
+function goView(v){
+ view=v;chip='';shown=120;$('search').value='';$('search').classList.remove('open');
+ document.querySelectorAll('#rail button,#bottomnav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+ render();window.scrollTo({top:0,behavior:'smooth'});
+}
+function toggleSearch(){
+ const s=$('search');s.classList.toggle('open');
+ if(s.classList.contains('open'))setTimeout(()=>s.focus(),60);
+ else{s.value='';render();}
+}
+$('search').oninput=()=>{shown=120;render();};
+function officialLinks(t){
+ const q=encodeURIComponent(t.title);
+ const links=[['Tubi — free with ads','https://tubitv.com/search/'+q],['Pluto TV — free with ads','https://pluto.tv/en/search?query='+q],['Plex — free with ads','https://watch.plex.tv/search?q='+q],['Amazon / Freevee','https://www.amazon.com/s?k='+q+'+freevee'],['YouTube Movies — free with ads','https://www.youtube.com/results?search_query='+q+'+full+movie+free']];
+ return `<div class="official" id="official"><h3 style="margin:22px 0 6px">🔎 Find It Free (Official)</h3>
+ <p class="note dim" style="margin:0 0 8px">Free with ads on official apps — availability changes, so check each one.</p>`+
+ links.map(l=>`<a href="${l[1]}" target="_blank" rel="noopener">▶ ${l[0]} — search “${esc(t.title)}”</a>`).join('')+`</div>`;
+}
+function openTitle(id){
+ const t=TITLES[id],inList=myList.includes(id);
+ $('sheet').innerHTML=`
+ <div class="backdrop" style="background:radial-gradient(circle at 78% 18%,${t.c2},${t.c1} 60%,#000)">
+  <button class="close" onclick="closeModal()" aria-label="Close">✕</button>
+  <div><div class="kicker">${t.modern?'🔥 New & Modern — Free':t.archive?'Free — Public Domain':'Catalog Preview'}</div>
+  <h2>${esc(t.title)}</h2></div>
+ </div>
+ <div class="body">
+  <p class="tags">${t.year} • ${esc(t.genre)}<i>${t.rating}</i><i>${esc(t.dur)}</i><i>HD</i></p>
+  <p style="line-height:1.6">${esc(t.desc)}</p>
+  ${t.modern?`<p class="note">🔥 New &amp; modern (${t.year}) — free Creative Commons / open movie, no commercials, plays right here.</p>`
+   :t.archive?`<p class="note">▶ Watch free — public domain, no commercials.</p>`
+   :`<p class="note dim">Catalog preview — this one doesn't play here. Use Find It Free (Official) below for Tubi, Pluto TV, Plex &amp; other official free apps.</p>`}
+  ${t.archive?`<button class="btn play" onclick="playTitle(${id})">▶ Play Free</button>`
+   :`<button class="btn play" onclick="document.getElementById('official').scrollIntoView({behavior:'smooth'})">🔎 Find It Free (Official)</button>`}
+  <button class="btn ghost" onclick="toggleList(${id})">${inList?'✓ In My List':'+ My List'}</button>
+  ${t.archive?'':officialLinks(t)}
+  ${(t.dur.includes('Season')||t.dur.includes('Part'))?`<h3 style="margin:26px 0 4px">Episodes</h3>`+[1,2,3].map(n=>`<div class="ep"><div class="thumb" style="background:linear-gradient(140deg,${t.c2},${t.c1})">▶</div><div><b>${n}. Episode ${n}</b><span>${42+n*3}m • The story deepens as new alliances form and old secrets surface.</span></div></div>`).join(''):''}
  </div>`;
- $('modal').classList.add('open');}
-function closeModal(){$('modal').classList.remove('open')}
-$('modal').onclick=e=>{if(e.target.id==='modal')closeModal()};
-function toggleList(id){myList=myList.includes(id)?myList.filter(x=>x!==id):[...myList,id];
- localStorage.setItem('streamflix-list',JSON.stringify(myList));openTitle(id);render($('search').value)}
+ $('modal').classList.add('open');$('modal').scrollTop=0;document.body.style.overflow='hidden';
+}
+function closeModal(){$('modal').classList.remove('open');document.body.style.overflow='';}
+function toggleList(id){
+ myList=myList.includes(id)?myList.filter(x=>x!==id):[...myList,id];
+ localStorage.setItem('streamflix-list',JSON.stringify(myList));
+ openTitle(id);render();
+}
 let playing=false,prog=0,timer=null;
-function playTitle(id){const t=TITLES[id];closeModal();
- $('pTitle').textContent=t.title;$('pSub').textContent=`${t.year} • ${t.rating} • ${t.dur} • ${t.genre}`;
- $('player').classList.add('open');clearInterval(timer);
- if(t.archive){$('frameWrap').style.display='block';
-  $('frameWrap').innerHTML=`<iframe src="https://archive.org/embed/${t.archive}?autoplay=1" allowfullscreen allow="autoplay; fullscreen" title="${t.title}"></iframe>`;
-  $('pNote').textContent=t.modern?'🔥 New & modern — Creative Commons / open movie, streaming free from the Internet Archive. No commercials.':'🎟 Public domain — streaming free from the Internet Archive. No commercials.';
-  document.querySelector('.bar').style.display='none';document.querySelector('.controls').style.display='none';
- }else{$('frameWrap').style.display='none';$('frameWrap').innerHTML='';
-  $('pNote').textContent='Catalog preview — use Find It Free (official) on the title page for Tubi, Pluto TV, Plex and other official free apps.';
-  document.querySelector('.bar').style.display='block';document.querySelector('.controls').style.display='flex';
-  prog=0;playing=true;$('pBtn').textContent='⏸ Pause';
-  timer=setInterval(()=>{if(playing&&prog<100){prog+=.4;$('pBar').style.width=prog+'%'}},200)}}
-function playArchive(a){const t=TITLES.find(x=>x.archive===a);if(t)playTitle(t.id)}
-function openArchive(a){const t=TITLES.find(x=>x.archive===a);if(t)openTitle(t.id)}
-function seek(d){prog=Math.max(0,Math.min(100,prog+d));$('pBar').style.width=prog+'%'}
-function togglePlay(){playing=!playing;$('pBtn').textContent=playing?'⏸ Pause':'▶ Play'}
-function closePlayer(){$('player').classList.remove('open');clearInterval(timer);$('frameWrap').innerHTML='';$('frameWrap').style.display='none'}
-$('search').oninput=e=>{$('hero').style.display=e.target.value?'none':'flex';$('rows').style.paddingTop=e.target.value?'150px':'0';render(e.target.value)};
-function goView(v){browse=v==='home'?'':v;$('search').value='';$('hero').style.display=v==='home'?'flex':'none';
- document.querySelectorAll('#topnav button,#bottomnav button[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
- $('rows').style.paddingTop=v==='home'?'0':'150px';render('');window.scrollTo({top:0,behavior:'smooth'})}
-function goSearch(){window.scrollTo({top:0,behavior:'smooth'});setTimeout(()=>$('search').focus(),350)}
-$('stats').textContent='🔥 '+TITLES.filter(t=>t.modern).length+' new & modern free titles that play • 🎟 '+TITLES.filter(t=>t.archive).length+' free playable total • '+TITLES.length+' titles to browse';
-render();
+function playTitle(id){
+ const t=TITLES[id];closeModal();
+ $('pTitle').textContent=t.title;
+ $('pSub').textContent=`${t.year} • ${t.rating} • ${t.dur} • ${t.genre}`;
+ $('player').classList.add('open');document.body.style.overflow='hidden';clearInterval(timer);
+ if(t.archive){
+  $('frameWrap').style.display='block';
+  $('frameWrap').innerHTML=`<iframe src="https://archive.org/embed/${t.archive}?autoplay=1" allowfullscreen allow="autoplay; fullscreen" title="${esc(t.title)}"></iframe>`;
+  $('pNote').textContent=t.modern?'🔥 New & modern — Creative Commons / open movie, streaming free from the Internet Archive. No commercials.':'▶ Public domain — streaming free from the Internet Archive. No commercials.';
+  $('pBarWrap').style.display='none';
+  $('pControls').innerHTML=`<button onclick="document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen()">⛶ Fullscreen</button><button onclick="closePlayer()">← Back</button>`;
+ }else{
+  $('frameWrap').style.display='none';$('frameWrap').innerHTML='';
+  $('pNote').textContent='Catalog preview — use Find It Free (Official) on the title page for Tubi, Pluto TV, Plex and other official free apps.';
+  $('pBarWrap').style.display='block';
+  $('pControls').innerHTML=`<button onclick="seek(-10)">⏪ 10s</button><button id="pBtn" onclick="togglePlay()">⏸ Pause</button><button onclick="seek(10)">10s ⏩</button><button onclick="document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen()">⛶ Fullscreen</button><button onclick="closePlayer()">← Back</button>`;
+  prog=0;playing=true;
+  timer=setInterval(()=>{if(playing&&prog<100){prog+=.4;$('pBar').style.width=prog+'%';}},200);
+ }
+}
+function playArchive(a){const t=TITLES.find(x=>x.archive===a);if(t)playTitle(t.id);}
+function openArchive(a){const t=TITLES.find(x=>x.archive===a);if(t)openTitle(t.id);}
+function seek(d){prog=Math.max(0,Math.min(100,prog+d));$('pBar').style.width=prog+'%';}
+function togglePlay(){playing=!playing;const b=$('pBtn');if(b)b.textContent=playing?'⏸ Pause':'▶ Play';}
+function closePlayer(){$('player').classList.remove('open');document.body.style.overflow='';clearInterval(timer);$('frameWrap').innerHTML='';$('frameWrap').style.display='none';}
+renderHero();heroAuto();render();
 </script></body></html>
