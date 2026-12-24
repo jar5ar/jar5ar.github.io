@@ -464,6 +464,7 @@ body.tab-hidden *,body.tab-hidden *::before,body.tab-hidden *::after{animation-p
       <h3>★ Santa's big book</h3>
       <ul id="notesList"></ul>
     </div>
+    <button class="btn btn-gold" id="hearBtn" style="display:none;width:100%;margin:0 0 10px;font-size:20px;min-height:60px">🔊 Tap here to hear Santa</button>
     <div id="caption" aria-live="polite">
       <div id="heardLine"></div>
       <div id="captionLine"><span class="who" id="captionWho">Santa</span><span id="captionText">Ho ho ho!</span></div>
@@ -1606,6 +1607,9 @@ function replaySantaVoice(){
   return true;
 }
 $("caption").addEventListener("click",function(){replaySantaVoice()});
+function showHearBtn(){var b=$("hearBtn");if(b)b.style.display="flex"}
+function hideHearBtn(){var b=$("hearBtn");if(b)b.style.display="none"}
+$("hearBtn").addEventListener("click",function(){hideHearBtn();if(!replaySantaVoice())speakRecorded("hello2","Well hello there! Santa was just thinking about you. What are you wishing for this Christmas?")});
 
 
 /* ---------- Recorded voice ONLY ----------
@@ -1713,7 +1717,7 @@ function speakClips(keys,text,done,isRescue){
        line inside that tap. Never robot, never silent mouthing. */
     setSpeaking(false);
     if(call.on){
-      micAlertCaption("\uD83D\uDD0A Tap Santa to hear his voice");
+      micAlertCaption("\uD83D\uDD0A Tap the gold button to hear Santa");showHearBtn();
       santaReplay={keys:keys.slice(),text:text};
     }
     if(done)done();
@@ -1817,7 +1821,7 @@ function speakClips(keys,text,done,isRescue){
     };
     audio.onwaiting=armStallWatch;  /* wait cleanly, don't chop/skip */
     audio.onstalled=armStallWatch;
-    audio.onplaying=function(){playedAny=true;santaVoiceUnlocked=true;santaReplay=null;armStallWatch()};
+    audio.onplaying=function(){playedAny=true;santaVoiceUnlocked=true;santaReplay=null;window.__santaHeard=true;hideHearBtn();armStallWatch()};
     audio.ontimeupdate=armStallWatch;
     audio.src=src;
     /* Start only once enough is buffered to run through: blob clips
@@ -1889,11 +1893,14 @@ function bell(freq,when,dur){
 var JINGLE=[[659,1],[659,1],[659,2],[659,1],[659,1],[659,2],[659,1],[784,1],[523,1.5],[587,0.5],[659,4],
             [698,1],[698,1],[698,1.5],[698,0.5],[698,1],[659,1],[659,0.5],[659,0.5],[659,1],[587,1],[587,1],[659,1],[587,2],[784,2]];
 function playJingle(beat){
+  try{
+  if(!(window.AudioContext||window.webkitAudioContext))return 0;
   if(!actx) actx=new (window.AudioContext||window.webkitAudioContext)();
   if(actx.state==="suspended") actx.resume();
   var t=actx.currentTime+0.05;
   JINGLE.forEach(function(n){bell(n[0],t,0.7);t+=n[1]*beat});
   return (t-actx.currentTime)*1000;
+  }catch(e){return 0} /* a dead ringtone must never kill the call */
 }
 function startRinging(){
   playJingle(0.21);
@@ -1977,10 +1984,12 @@ function startCall(limitSeconds,label){
      on slow Wi-Fi. Camera auto-starts seconds into the call. */
   $("ringingSub").textContent=label+" · Santa is putting down his cocoa";
   $("ringing").classList.add("on");
-  startRinging();
-  prefetchClips(["hello2"]); /* ONLY the greeting during the ring */
-  armCallVideo();
-  ringTimeout=setTimeout(connectCall,(window.SpeechRecognition||window.webkitSpeechRecognition)?1900:1400);
+  /* Connect is scheduled FIRST: nothing in the ringtone, prefetch or
+     video arming may throw and leave Santa waving silently forever. */
+  ringTimeout=setTimeout(connectCall,1200);
+  try{startRinging()}catch(e){}
+  try{prefetchClips(["hello2"])}catch(e){} /* ONLY the greeting during the ring */
+  try{armCallVideo()}catch(e){}
 }
 $("cancelRing").onclick=function(){
   clearTimeout(ringTimeout);stopRinging();$("ringing").classList.remove("on");
@@ -2000,7 +2009,7 @@ function connectCall(){
   startSantaVideoWatch();
   /* Self-view + likely next lines load AFTER the greeting is under
      way, never in the same breath as his first words. */
-  setTimeout(function(){if(call.on)startCameraAuto()},3000);
+  setTimeout(function(){if(call.on&&!scene.classList.contains("speaking"))startCameraAuto();else if(call.on)setTimeout(function(){if(call.on)startCameraAuto()},6000)},9000);
   setTimeout(function(){
     if(!call.on)return;
     if(typeof clipCache!=="undefined"&&clipCache["hello2"])prefetchClips(CORE_CLIPS);
@@ -2021,7 +2030,17 @@ function connectCall(){
   /* STRICT TURN-TAKING: ONE short greeting + ONE question, then
      Santa stops completely and waits in silence. No long intro,
      no follow-up line, no prompt if the caller is quiet. */
+  window.__santaHeard=false;
   speakRecorded("hello2","Well hello there! Santa was just thinking about you. What are you wishing for this Christmas?");
+  /* If his voice has not actually started in 7s (autoplay refused /
+     clip stalled), put one big gold tap target on screen instead of
+     a silent waving Santa. */
+  setTimeout(function(){
+    if(call.on&&!window.__santaHeard){
+      santaReplay={keys:["hello2"],text:"Well hello there! Santa was just thinking about you. What are you wishing for this Christmas?"};
+      showHearBtn();
+    }
+  },7000);
   earCallStarted(); /* mic check now; listening starts when he finishes */
 }
 function tick(){
@@ -3841,6 +3860,7 @@ function earCallStarted(){
 }
 function ensureEar(){
   if(!call.on)return;
+  if(scene.classList.contains("speaking")||ear.mode==="speaking")return; /* never duck Santa */
   if(!Rec||window.isSecureContext===false){showMicProblem("unavailable");return}
   if(!earShouldRun()||ear.session)return;
   if(ear.restartTimer){
@@ -3917,7 +3937,11 @@ function earSantaSpeaking(text){
      caller can cut him off — the instant real caller words arrive
      (echo-filtered in onresult), Santa stops mid-line and listens.
      He never talks over the caller. */
-  if(call.on&&handsFree.mic&&!ear.session)restartEarSoon(500);
+  /* Do NOT start recognition while Santa is talking: on Android
+     Chrome that flips the phone into call-audio mode and ducks /
+     silences Santa's voice — he waves with no sound. Listening
+     opens in santaFinishedSpeaking, the moment he stops. */
+  if(ear.session)pauseEarForSanta();
   updateEarUI();
 }
 function earSantaStopped(){
