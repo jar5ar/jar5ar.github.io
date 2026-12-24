@@ -67,30 +67,65 @@ footer{color:#737373;font-size:13px;padding:30px 16px;line-height:1.6}
 .controls{display:flex;gap:12px;align-items:center;margin-top:8px}
 .controls button{background:rgba(255,255,255,.12);color:#fff;border:0;border-radius:99px;padding:10px 18px;font-weight:700;cursor:pointer}
 input[type=range]{accent-color:#e50914}
+
+/* StreamFlix design language: retro cinema marquee — warm amber/cream on deep ink, ticket stubs, film grain */
+:root{--ink:#120d08;--ink2:#1d150d;--cream:#f3e5c3;--amber:#e8a33d;--amber2:#c96f1e;--red:#b3402a}
+body{background:var(--ink);color:var(--cream);font-family:Georgia,'Times New Roman',serif}
+body:before{content:"";position:fixed;inset:0;z-index:200;pointer-events:none;opacity:.5;background-image:radial-gradient(rgba(243,229,195,.06) 1px,transparent 1px);background-size:3px 3px}
+header{background:linear-gradient(180deg,rgba(18,13,8,.95),transparent)}
+.logo{color:var(--amber);font-family:Georgia,serif;font-style:italic;letter-spacing:1px;text-shadow:0 0 18px rgba(232,163,61,.45)}
+.logo:before{content:"✦ "}
+nav{color:var(--cream);font-style:italic}
+.search{background:rgba(18,13,8,.8);border:1px solid var(--amber2);color:var(--cream);border-radius:2px;font-family:Georgia,serif}
+.hero{background:linear-gradient(90deg,rgba(18,13,8,.92) 25%,transparent),linear-gradient(0deg,var(--ink),transparent 45%),radial-gradient(circle at 78% 28%,#8a4b16,#2a1608 55%,#120d08);border-bottom:6px dotted var(--amber)}
+.hero h1{font-family:Georgia,serif;font-style:italic;color:var(--cream)}
+.hero p{color:#e8d9b5}
+.btn{border-radius:2px;font-family:Georgia,serif;letter-spacing:.5px}
+.play{background:var(--amber);color:#1d1005;box-shadow:0 4px 0 var(--amber2)}
+.info{background:transparent;color:var(--cream);border:1px solid var(--cream)}
+.row h2{font-family:Georgia,serif;font-style:italic;color:var(--amber);border-bottom:1px solid rgba(232,163,61,.35);padding-bottom:6px;margin-right:16px}
+.poster{border:2px solid rgba(243,229,195,.55);border-radius:3px;box-shadow:0 10px 24px rgba(0,0,0,.6)}
+.poster:after{content:"";position:absolute;left:0;right:0;bottom:26px;border-top:2px dashed rgba(243,229,195,.5)}
+.poster b{font-family:Georgia,serif;font-style:italic}
+.poster span{color:var(--amber);letter-spacing:3px}
+.freebadge{position:absolute;top:10px;left:-4px;background:var(--amber);color:#1d1005;font-weight:900;font-size:12px;letter-spacing:1px;padding:4px 10px;transform:rotate(-3deg);box-shadow:0 3px 8px rgba(0,0,0,.5);z-index:2;font-family:system-ui}
+.meta{color:#cbb98d;font-style:italic}
+.topnum{color:var(--ink);-webkit-text-stroke:3px var(--amber);font-family:Georgia,serif;font-style:italic}
+.sheet{background:var(--ink2);border-top:6px dotted var(--amber);border-radius:4px 4px 0 0}
+.sheet h2{font-family:Georgia,serif;font-style:italic;color:var(--cream)}
+.tags{color:var(--amber)}
+.player{background:#0a0705}
+.player h2{font-family:Georgia,serif;font-style:italic;color:var(--cream)}
+.bar i{background:var(--amber)} .prog i{background:var(--amber)}
+.prof div{border-radius:50%;border:2px dotted var(--amber)}
+.prof.on div{outline:3px solid var(--amber)}
+footer{color:#a68f5f;font-style:italic}
+#frameWrap{width:min(960px,96vw);aspect-ratio:16/9;background:#000;border:3px solid var(--amber);display:none}
+#frameWrap iframe{width:100%;height:100%;border:0}
 </style></head><body>
-<header><div class="logo">STREAMFLIX</div>
+<header><div class="logo">StreamFlix</div>
 <nav><span>Home</span><span>TV Shows</span><span>Movies</span><span>My List</span></nav>
 <input class="search" id="search" placeholder="🔍 Search titles"></header>
 
 <section class="hero" id="hero">
-<div><div style="letter-spacing:3px;font-size:13px">STREAMFLIX ORIGINAL</div>
-<h1>Dune: Part Two</h1>
-<p>Paul Atreides unites with Chani and the Fremen while seeking revenge against the conspirators who destroyed his family. Facing a choice between the love of his life and the fate of the known universe.</p>
-<button class="btn play" onclick="playTitle(10)">▶ Play</button>
-<button class="btn info" onclick="openTitle(10)">ⓘ More Info</button></div>
+<div><div style="letter-spacing:3px;font-size:13px;color:#e8a33d">✦ NOW SHOWING — FREE ✦</div>
+<h1>Night of the Living Dead</h1>
+<p>The 1968 horror classic that started it all — public domain, free forever, no commercials. Press play and it actually plays.</p>
+<button class="btn play" onclick="playArchive('night-of-the-living-dead-1968_202510')">▶ Play Free</button>
+<button class="btn info" onclick="openArchive('night-of-the-living-dead-1968_202510')">ⓘ More Info</button></div>
 </section>
 
 <main id="rows"></main>
-<footer>StreamFlix demo app. Posters are generated artwork for testing; the player is a demo screen — no copyrighted video is streamed. My List is saved on this device.</footer>
+<footer>StreamFlix — your personal cinema. 🎟 Watch Free Now titles are public-domain films streamed from the Internet Archive, free with no commercials. Other titles are a catalog preview. My List is saved on this device.</footer>
 
 <div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
 <div class="player" id="player">
-<button class="close" onclick="closePlayer()">✕</button>
-<div style="letter-spacing:3px;color:#e50914;font-weight:900">STREAMFLIX</div>
-<h2 id="pTitle"></h2><div id="pSub" style="color:#b3b3b3"></div>
+<button class="close" onclick="closePlayer()" style="left:14px;right:auto;width:auto;border-radius:2px;padding:0 14px;background:#e8a33d;color:#1d1005;font-weight:800">← Back</button><button class="close" onclick="closePlayer()">✕</button>
+<div style="letter-spacing:3px;color:#e8a33d;font-weight:900;font-style:italic">✦ StreamFlix</div>
+<h2 id="pTitle"></h2><div id="pSub" style="color:#cbb98d"></div><div id="frameWrap"></div>
 <div class="bar"><i id="pBar"></i></div>
 <div class="controls"><button onclick="seek(-10)">⏪ 10s</button><button class="btn play" id="pBtn" onclick="togglePlay()">⏸ Pause</button><button onclick="seek(10)">10s ⏩</button><label style="color:#b3b3b3">🔊 <input type="range" min="0" max="100" value="80"></label><button onclick="document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen()">⛶ Full</button></div>
-<p style="color:#737373">Demo player — plug in licensed video here to stream for real.</p>
+<p id="pNote" style="color:#a68f5f;font-style:italic">Catalog preview</p>
 </div>
 
 <script>
@@ -102,18 +137,47 @@ EXTRA.forEach((e,i)=>{if(TITLES.some(t=>t.title===e[0]))return;
  const pal=PALETTES[(e[0].length*7+e[1])%PALETTES.length];
  TITLES.push({id:TITLES.length,title:e[0],year:e[1],rating:e[3],dur:'Movie',genre:e[2],row:'movies',desc:e[0]+' ('+e[1]+') — a '+e[2].toLowerCase()+' favorite from the StreamFlix catalog. Tap Play for the demo player.',c1:pal[0],c2:pal[1]})});
 
-const ROWS=[["trending","🔥 Trending Now"],["movies","Movies"],["tv","TV Shows"],["action","Action & Adventure"],["comedy","Comedies"],["drama","Dramas"],["top10","Top 10 Today"],["continue","Continue Watching for Jared"],["mylist","My List"]];
+
+const FREE=[
+["Night of the Living Dead",1968,"Horror","NR","night-of-the-living-dead-1968_202510","A group of strangers barricade themselves in a farmhouse as the dead rise outside. Romero's landmark, public domain."],
+["Nosferatu",1922,"Horror","NR","nosferatu_1922","Murnau's silent vampire masterpiece — Count Orlok comes to town."],
+["Metropolis",1927,"Sci-Fi","NR","metropolis-1927-with-16mm-shots-re-framed-and-gottfried-huppertz-score","Fritz Lang's towering silent vision of a future city divided."],
+["The General",1926,"Comedy","NR","TheGeneral_201312","Buster Keaton, a stolen locomotive, and the greatest chase in silent film."],
+["Steamboat Bill, Jr.",1928,"Comedy","NR","turner_video_21","Keaton vs. a cyclone — and that famous falling house front."],
+["Sherlock Jr.",1924,"Comedy","NR","buster-keaton-sherlock-jr.-1924","A projectionist dreams himself into the movie on screen."],
+["Reefer Madness",1936,"Drama","NR","reefer-madness-1936-hq","The infamous cautionary tale, now a cult comedy classic."],
+["His Girl Friday",1940,"Comedy","NR","his-girl-friday-1940-by-howard-hawks","Cary Grant and Rosalind Russell in the fastest-talking comedy ever made."],
+["Charade",1963,"Mystery","NR","charade-1963-4k","Audrey Hepburn, Cary Grant, and a fortune everyone is chasing."],
+["McLintock!",1963,"Western","NR","mclintock-1963-1080p-bluray-h264-aac-rarbg","John Wayne and Maureen O'Hara in a rowdy frontier comedy."],
+["The Little Shop of Horrors",1960,"Comedy","NR","the-little-shop-of-horrors-1960-full-movie-hd-1080p-1080-x-1440.mp-4-converted","Roger Corman's original man-eating plant, shot in two days."],
+["House on Haunted Hill",1959,"Horror","NR","house-on-haunted-hill-1959_202511","Vincent Price offers $10,000 to anyone who survives the night."],
+["Carnival of Souls",1962,"Horror","NR","carnival-of-souls-1962-by-herk-harvey","A woman survives a crash and drifts toward an abandoned carnival."],
+["Detour",1945,"Crime","NR","detour-1945_202310","The leanest, meanest film noir ever made."],
+["D.O.A.",1950,"Crime","NR","DOA1950","A man poisoned with 24 hours to live hunts his own killer."],
+["Beat the Devil",1953,"Comedy","NR","beat-the-devil-1953_202401","Bogart and Huston send up the adventure picture."],
+["The Stranger",1946,"Thriller","NR","the-stranger-1946_202404","Orson Welles directs and stars as a Nazi hiding in small-town America."],
+["Kansas City Confidential",1952,"Crime","NR","turner_video_183","An ex-con framed for a heist tracks down the men who set him up."],
+["Gulliver's Travels",1939,"Animation","NR","gullivers-travels-1939-1080p-blu-ray","The Fleischer brothers' Technicolor animated classic."],
+["Safety Last!",1923,"Comedy","NR","safety-last-final_202506","Harold Lloyd hangs off a clock high above the street."],
+["A Trip to the Moon",1902,"Sci-Fi","NR","a-trip-to-the-moon-1902_202507","Méliès launches astronomers to the Moon in cinema's first sci-fi."],
+["The Cabinet of Dr. Caligari",1920,"Horror","NR","the-cabinet-of-dr.-caligari-1920-by-robert-wiene","German expressionism's twisted, painted nightmare."],
+["Scarlet Street",1945,"Crime","NR","scarlet-street-1945","Fritz Lang noir: a meek painter, a femme fatale, a bad end."],
+["The Hitch-Hiker",1953,"Thriller","NR","the-hitch-hiker-1953-restored-movie-720p-hd","Ida Lupino's taut hostage thriller on a desert highway."]];
+FREE.forEach((e,i)=>{const pal=PALETTES[(e[0].length*5+e[1])%PALETTES.length];
+ TITLES.push({id:TITLES.length,title:e[0],year:e[1],rating:e[3],dur:'Movie',genre:e[2],row:'free',desc:e[5],c1:pal[0],c2:pal[1],archive:e[4]})});
+
+const ROWS=[["free","🎟 Watch Free Now — Public Domain, No Commercials"],["trending","🔥 Trending Now"],["movies","Movies"],["tv","TV Shows"],["action","Action & Adventure"],["comedy","Comedies"],["drama","Dramas"],["top10","Top 10 Today"],["continue","Continue Watching for Jared"],["mylist","My List"]];
 let myList=JSON.parse(localStorage.getItem('streamflix-list')||'[]');
 let browse='';
 let profile=localStorage.getItem('streamflix-profile')||'Jared';
 const $=id=>document.getElementById(id);
-function poster(t){return `<div class="poster" style="background:linear-gradient(160deg,${t.c2},${t.c1} 70%)"><span>STREAMFLIX</span><b>${t.title}</b></div>`}
+function poster(t){return `<div class="poster" style="background:linear-gradient(160deg,${t.c2},${t.c1} 70%)">${t.archive?'<div class="freebadge">🎟 FREE</div>':''}<span>${t.archive?'ADMIT ONE • FREE':'STREAMFLIX'}</span><b>${t.title}</b></div>`}
 function card(t,top){return `<div class="card" onclick="openTitle(${t.id})">${top?`<div class="topwrap"><div class="topnum">${top}</div><div style="flex:1">${poster(t)}</div></div>`:poster(t)}<div class="meta">${t.year} • ${t.rating} • ${t.genre}</div></div>`}
 
 function browseBar(){
  const genres=[...new Set(TITLES.map(t=>t.genre))].sort();
  const decades=[...new Set(TITLES.map(t=>Math.floor(t.year/10)*10))].sort();
- const chip=(label,val)=>`<button onclick="setBrowse('${val}')" style="background:${browse===val?'#e50914':'#2a2a2a'};color:#fff;border:0;border-radius:99px;padding:9px 16px;font-weight:700;cursor:pointer;white-space:nowrap">${label}</button>`;
+ const chip=(label,val)=>`<button onclick="setBrowse('${val}')" style="background:${browse===val?'#e8a33d':'#2a1e10'};color:${browse===val?'#1d1005':'#f3e5c3'};border:0;border-radius:99px;padding:9px 16px;font-weight:700;cursor:pointer;white-space:nowrap">${label}</button>`;
  return `<section class="row"><h2>Browse ${TITLES.length} titles</h2>
  <div class="strip">${chip('All','')}${genres.map(g=>chip(g,'g:'+g)).join('')}</div>
  <div class="strip">${decades.map(d=>chip(d+'s','d:'+d)).join('')}${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(l=>chip(l,'a:'+l)).join('')}</div></section>`;
@@ -127,6 +191,9 @@ function render(filter=''){
  .map(p=>`<div class="prof ${profile===p[0]?'on':''}" onclick="setProfile('${p[0]}')"><div style="background:${p[2]}">${p[1]}</div><div style="width:auto;height:auto;background:none;font-size:14px;margin-top:6px">${p[0]}</div></div>`).join('')+`</div></section>`;
  h+=browseBar();
  if(f||browse){let hits=TITLES.filter(t=>(t.title+' '+t.genre).toLowerCase().includes(f));
+  if(browse.startsWith('g:'))hits=hits.filter(t=>t.genre===browse.slice(2));
+  if(browse.startsWith('d:'))hits=hits.filter(t=>Math.floor(t.year/10)*10===+browse.slice(2));
+  if(browse.startsWith('a:'))hits=hits.filter(t=>t.title.replace(/^The /,'').startsWith(browse.slice(2)));
   h+=`<section class="row"><h2>${browse?browse.slice(2)+' — ':''}${filter?'Results for “'+filter+'” — ':''}${hits.length} titles</h2><div class="strip">${hits.map(t=>card(t)).join('')||'<p style="color:#b3b3b3">No titles found.</p>'}</div></section>`;
  }else{
   for(const [key,label] of ROWS){
@@ -147,7 +214,8 @@ function openTitle(id){const t=TITLES[id],inList=myList.includes(id);
  <div class="body"><h2>${t.title}</h2>
  <p class="tags">97% Match <i>${t.rating}</i> <i>${t.dur}</i> <i>HD</i></p>
  <p style="color:#b3b3b3">${t.year} • ${t.genre}</p><p style="line-height:1.55">${t.desc}</p>
- <button class="btn play" onclick="playTitle(${id})">▶ Play</button>
+ ${t.archive?'<p style="color:#e8a33d;font-weight:700">🎟 Watch free — public domain, no commercials</p>':'<p style="color:#a68f5f;font-style:italic">Catalog preview</p>'}
+ <button class="btn play" onclick="playTitle(${id})">${t.archive?'▶ Play Free':'▶ Play'}</button>
  <button class="btn info" onclick="toggleList(${id})">${inList?'✓ In My List':'+ My List'}</button>
  ${t.dur.includes('Season')||t.dur.includes('Part')?`<h3 style="margin:24px 0 4px">Episodes</h3>`+[1,2,3].map(n=>`<div class="ep"><div class="thumb" style="background:linear-gradient(140deg,${t.c2},${t.c1})">▶</div><div><b>${n}. Episode ${n}</b><span>${42+n*3}m • The story deepens as new alliances form and old secrets surface.</span></div></div>`).join(''):''}
  </div>`;
@@ -159,11 +227,21 @@ function toggleList(id){myList=myList.includes(id)?myList.filter(x=>x!==id):[...
 let playing=false,prog=0,timer=null;
 function playTitle(id){const t=TITLES[id];closeModal();
  $('pTitle').textContent=t.title;$('pSub').textContent=`${t.year} • ${t.rating} • ${t.dur} • ${t.genre}`;
- $('player').classList.add('open');prog=0;playing=true;$('pBtn').textContent='⏸ Pause';
- clearInterval(timer);timer=setInterval(()=>{if(playing&&prog<100){prog+=.4;$('pBar').style.width=prog+'%'}},200)}
+ $('player').classList.add('open');clearInterval(timer);
+ if(t.archive){$('frameWrap').style.display='block';
+  $('frameWrap').innerHTML=`<iframe src="https://archive.org/embed/${t.archive}?autoplay=1" allowfullscreen allow="autoplay; fullscreen" title="${t.title}"></iframe>`;
+  $('pNote').textContent='🎟 Public domain — streaming free from the Internet Archive. No commercials.';
+  document.querySelector('.bar').style.display='none';document.querySelector('.controls').style.display='none';
+ }else{$('frameWrap').style.display='none';$('frameWrap').innerHTML='';
+  $('pNote').textContent='Catalog preview — this title is not in the free public-domain collection.';
+  document.querySelector('.bar').style.display='block';document.querySelector('.controls').style.display='flex';
+  prog=0;playing=true;$('pBtn').textContent='⏸ Pause';
+  timer=setInterval(()=>{if(playing&&prog<100){prog+=.4;$('pBar').style.width=prog+'%'}},200)}}
+function playArchive(a){const t=TITLES.find(x=>x.archive===a);if(t)playTitle(t.id)}
+function openArchive(a){const t=TITLES.find(x=>x.archive===a);if(t)openTitle(t.id)}
 function seek(d){prog=Math.max(0,Math.min(100,prog+d));$('pBar').style.width=prog+'%'}
 function togglePlay(){playing=!playing;$('pBtn').textContent=playing?'⏸ Pause':'▶ Play'}
-function closePlayer(){$('player').classList.remove('open');clearInterval(timer)}
+function closePlayer(){$('player').classList.remove('open');clearInterval(timer);$('frameWrap').innerHTML='';$('frameWrap').style.display='none'}
 $('search').oninput=e=>{render(e.target.value);$('hero').style.display=e.target.value?'none':'flex'};
 render();
 </script></body></html>
