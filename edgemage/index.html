@@ -66,8 +66,10 @@ footer{font-size:13px;color:#7d6aa8;text-align:center;padding:24px 14px 40px;lin
 <!-- PICTURES -->
 <section class="panel on" id="panel-pic">
   <label for="prompt">What picture do you want?</label>
-  <textarea id="prompt" placeholder="Example: a wizard on a motorcycle in Las Vegas at night, neon lights, rain"></textarea>
+  <textarea id="prompt" placeholder="Example: a real 35 year old man, short dark hair, black t-shirt, city street, daylight"></textarea>
   <button class="btn" id="surpriseBtn" style="width:100%;margin-top:10px">🎲 Surprise me with an idea</button>
+  <p class="note" style="margin-top:10px">📸 <b>Want a real-looking person?</b> Describe them like a photo: age, hair, clothes, place, lighting. Example: "a real 35 year old man, short dark hair, black t-shirt, city street, daylight". Or tap one:</p>
+  <div class="chips" id="peopleChips" style="margin-top:8px"></div>
   <label>Style</label><div class="chips" id="styles"></div>
   <label>Size</label><div class="chips" id="sizes"></div>
   <label>AI model</label><div class="chips" id="models"></div>
@@ -235,13 +237,13 @@ function loadImg(src){return new Promise(function(res,rej){
 })}
 
 /* ---------- PICTURES ---------- */
-var STYLES=[["None",""],["Photoreal","photorealistic"],["Cinematic","cinematic"],["Anime","anime style"],
+var STYLES=[["📸 Real Person","real"],["Cinematic","cinematic"],["Anime","anime style"],
  ["Cartoon","cartoon style"],["Logo","clean centered logo, plain background"],["Tattoo","tattoo design, bold linework"],
- ["Poster","movie poster"],["3D","3D render"],["Painting","oil painting"],["Neon","neon night glow"],["Magic ✨","magical glow, sparkles"]];
+ ["Poster","movie poster"],["3D","3D render"],["Painting","oil painting"],["Neon","neon night glow"],["Magic ✨","magical glow, sparkles"],["None",""]];
 var SIZES=[["Square",1024,1024],["Portrait 📱",768,1344],["Wide",1344,768]];
 var MODELS=[["Best match ⭐","enhance","AI reads your words carefully and fills in detail. Best for getting what you asked for."],
  ["Exact words","exact","Uses only your exact words, nothing added."]];
-var style=STYLES[1],size=SIZES[0],model=MODELS[0],current=null,busy=false;
+var style=STYLES[0],size=SIZES[1],model=MODELS[0],current=null,busy=false;
 function chips(el,items,get,set){
   el.innerHTML="";
   items.forEach(function(it){
@@ -256,6 +258,34 @@ function drawChips(){
   $("modelNote").textContent=model[2];
 }
 drawChips();
+
+var REAL_SUFFIX=". Shot on DSLR with 85mm lens, natural skin texture with visible pores, detailed realistic eyes, individual hair strands, true-to-life colors, realistic lighting and shadows, shallow depth of field, ultra detailed photograph, photorealistic, not CGI, not cartoon, not illustration, not anime";
+var PERSON_RE=/\b(man|woman|guy|girl|person|people|portrait|selfie|face|boyfriend|girlfriend|wife|husband|model|lady|dude|human|male|female)\b/i;
+var NONREAL=["Anime","Cartoon","Logo","Tattoo","3D","Painting"];
+function realismPrompt(prompt,strong){
+  var wantReal = style[1]==="real" || (PERSON_RE.test(prompt) && NONREAL.indexOf(style[0])<0);
+  if(!wantReal) return null;
+  var base=prompt.replace(/^(a |an |the )?(photo|photograph|picture|image) of /i,"");
+  var sent="RAW photograph of "+base+REAL_SUFFIX;
+  if(strong) sent+=". Main subject: "+base+", clearly visible, centered, exactly as described";
+  else if(style[1] && style[1]!=="real") sent+=". Style: "+style[1];
+  return sent;
+}
+var PEOPLE_IDEAS=[
+ ["\u{1F468} Man portrait","a real 35 year old man, short dark hair, light stubble, black t-shirt, looking at camera, city street in daylight"],
+ ["\u{1F469} Woman portrait","a real 30 year old woman, long brown hair, natural makeup, denim jacket, smiling at camera, sunny street"],
+ ["\u{1F9CD} Full body","a real 40 year old man, short hair, jeans and boots, full body standing next to a black motorcycle, parking lot, daylight"],
+ ["\u{1F933} Selfie style","a real 28 year old woman, curly hair, hoodie, selfie photo at arm's length, coffee shop, window light"]
+];
+function drawPeopleChips(){
+  var el=$("peopleChips"); if(!el) return; el.innerHTML="";
+  PEOPLE_IDEAS.forEach(function(it){
+    var b=document.createElement("button");b.className="chip";b.textContent=it[0];
+    b.onclick=function(){$("prompt").value=it[1];style=STYLES[0];size=SIZES[1];drawChips();window.scrollTo({top:0,behavior:"smooth"})};
+    el.appendChild(b);
+  });
+}
+drawPeopleChips();
 var IDEAS=[
  "a wizard riding a black motorcycle through Las Vegas at night, neon, magic sparks",
  "a black Harley motorcycle parked outside a Las Vegas casino at night, neon signs, wet street",
@@ -284,11 +314,11 @@ function generate(strong){
   var seed=Math.floor(Math.random()*999999999);
   var btn=$("genBtn");btn.disabled=true;btn.textContent="🪄 Making your picture…";
   var started=Date.now();
-  var sent=strong?prompt+". Main subject: "+prompt+", clearly visible, centered, exactly as described, nothing else"
-                 :prompt+(style[1]?(". Style: "+style[1]):"");
+  var sent=realismPrompt(prompt,strong)||(strong?prompt+". Main subject: "+prompt+", clearly visible, centered, exactly as described, nothing else"
+                 :prompt+(style[1]&&style[1]!=="real"?(". Style: "+style[1]):""));
   function waiting(txt){$("stage").innerHTML='<div><div class="spin"></div>'+txt+'</div>'}
   waiting("Making exactly this:<br><b>“"+esc(prompt)+"”</b><br>Free AI can take 5–45 seconds.");
-  aiImage(sent,size[1],size[2],seed,!strong&&model[1]==="enhance",function(left){
+  aiImage(sent,size[1],size[2],seed,!strong&&model[1]==="enhance"&&style[1]!=="real"&&!PERSON_RE.test(prompt),function(left){
     waiting("Free AI line is busy (1 picture every 45 seconds).<br>Queued — making it in <b>"+left+"s</b>… don't tap anything.");
   }).then(function(res){
     var obj=URL.createObjectURL(res.blob);

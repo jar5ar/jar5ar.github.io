@@ -53,8 +53,10 @@ footer{font-size:13px;color:#475569;text-align:center;padding:24px 14px 40px;lin
 </header>
 <main>
   <label for="prompt">What picture do you want?</label>
-  <textarea id="prompt" placeholder="Example: a black motorcycle on a Las Vegas street at night, neon lights, rain"></textarea>
+  <textarea id="prompt" placeholder="Example: a real 35 year old man, short dark hair, black t-shirt, city street, daylight"></textarea>
   <button class="btn" id="surpriseBtn" style="width:100%">🎲 Surprise me with an idea</button>
+  <p class="note" style="margin-top:10px">📸 <b>Want a real-looking person?</b> Describe them like a photo: age, hair, clothes, place, lighting. Example: "a real 35 year old man, short dark hair, black t-shirt, city street, daylight". Or tap one:</p>
+  <div class="chips" id="peopleChips" style="margin-top:8px"></div>
 
   <label>Style</label>
   <div class="chips" id="styles"></div>
@@ -136,17 +138,17 @@ footer{font-size:13px;color:#475569;text-align:center;padding:24px 14px 40px;lin
 "use strict";
 var $=function(id){return document.getElementById(id)};
 var STYLES=[
- ["None",""],["Photoreal","photorealistic"],
+ ["📸 Real Person","real"],
  ["Cinematic","cinematic"],["Anime","anime style"],["Cartoon","cartoon style"],
  ["Logo","clean centered logo, plain background"],["Tattoo","tattoo design, bold linework"],
- ["Poster","movie poster"],["3D","3D render"],["Painting","oil painting"],["Neon","neon night glow"]
+ ["Poster","movie poster"],["3D","3D render"],["Painting","oil painting"],["Neon","neon night glow"],["None",""]
 ];
 var SIZES=[["Square",1024,1024],["Portrait 📱",768,1344],["Wide",1344,768]];
 var MODELS=[
  ["Best match ⭐","enhance","AI reads your words carefully and fills in detail. Best for getting what you asked for."],
  ["Exact words","exact","Uses only your exact words, nothing added. Try this if Best match adds stuff you didn't ask for."]
 ];
-var style=STYLES[1],size=SIZES[0],model=MODELS[0];
+var style=STYLES[0],size=SIZES[1],model=MODELS[0];
 var current=null,busy=false;
 function chips(el,items,get,set){
   el.innerHTML="";
@@ -162,6 +164,34 @@ function drawChips(){
   $("modelNote").textContent=model[2];
 }
 drawChips();
+
+var REAL_SUFFIX=". Shot on DSLR with 85mm lens, natural skin texture with visible pores, detailed realistic eyes, individual hair strands, true-to-life colors, realistic lighting and shadows, shallow depth of field, ultra detailed photograph, photorealistic, not CGI, not cartoon, not illustration, not anime";
+var PERSON_RE=/\b(man|woman|guy|girl|person|people|portrait|selfie|face|boyfriend|girlfriend|wife|husband|model|lady|dude|human|male|female)\b/i;
+var NONREAL=["Anime","Cartoon","Logo","Tattoo","3D","Painting"];
+function realismPrompt(prompt,strong){
+  var wantReal = style[1]==="real" || (PERSON_RE.test(prompt) && NONREAL.indexOf(style[0])<0);
+  if(!wantReal) return null;
+  var base=prompt.replace(/^(a |an |the )?(photo|photograph|picture|image) of /i,"");
+  var sent="RAW photograph of "+base+REAL_SUFFIX;
+  if(strong) sent+=". Main subject: "+base+", clearly visible, centered, exactly as described";
+  else if(style[1] && style[1]!=="real") sent+=". Style: "+style[1];
+  return sent;
+}
+var PEOPLE_IDEAS=[
+ ["\u{1F468} Man portrait","a real 35 year old man, short dark hair, light stubble, black t-shirt, looking at camera, city street in daylight"],
+ ["\u{1F469} Woman portrait","a real 30 year old woman, long brown hair, natural makeup, denim jacket, smiling at camera, sunny street"],
+ ["\u{1F9CD} Full body","a real 40 year old man, short hair, jeans and boots, full body standing next to a black motorcycle, parking lot, daylight"],
+ ["\u{1F933} Selfie style","a real 28 year old woman, curly hair, hoodie, selfie photo at arm's length, coffee shop, window light"]
+];
+function drawPeopleChips(){
+  var el=$("peopleChips"); if(!el) return; el.innerHTML="";
+  PEOPLE_IDEAS.forEach(function(it){
+    var b=document.createElement("button");b.className="chip";b.textContent=it[0];
+    b.onclick=function(){$("prompt").value=it[1];style=STYLES[0];size=SIZES[1];drawChips();window.scrollTo({top:0,behavior:"smooth"})};
+    el.appendChild(b);
+  });
+}
+drawPeopleChips();
 var IDEAS=[
  "a black Harley motorcycle parked outside a Las Vegas casino at night, neon signs, wet street",
  "a bald eagle flying over snowy mountains at sunrise, dramatic clouds",
@@ -184,10 +214,10 @@ $("surpriseBtn").onclick=function(){
   window.scrollTo({top:0,behavior:"smooth"});
 };
 function buildUrl(prompt,seed,strong){
-  var full=strong
+  var full=realismPrompt(prompt,strong)||(strong
     ? prompt+". Main subject: "+prompt+", clearly visible, centered, exactly as described, nothing else"
-    : prompt+(style[1]?(". Style: "+style[1]):"");
-  var enhance=(!strong&&model[1]==="enhance")?"&enhance=true":"";
+    : prompt+(style[1]&&style[1]!=="real"?(". Style: "+style[1]):""));
+  var enhance=(!strong&&model[1]==="enhance"&&style[1]!=="real"&&!PERSON_RE.test(prompt))?"&enhance=true":"";
   return {url:"https://image.pollinations.ai/prompt/"+encodeURIComponent(full)+
     "?width="+size[1]+"&height="+size[2]+"&seed="+seed+"&model=sana&nologo=true&referrer=edgeimage"+enhance,
     sent:full};
