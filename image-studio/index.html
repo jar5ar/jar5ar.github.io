@@ -80,7 +80,7 @@ footer{font-size:13px;color:#475569;text-align:center;padding:24px 14px 40px;lin
     <button class="btn" id="copyBtn">📋 Copy prompt</button>
     <button class="btn" id="fullBtn">🔍 Full size</button>
   </div>
-
+  <button class="btn" id="strongBtn" style="width:100%;margin-top:10px;border-color:#f59e0b;color:#fcd34d">😤 Not what I asked — try again stronger</button>
 
   <h2>🧑‍🎨 Pictures that look like YOU</h2>
   <p class="note">Put in a clear photo of a face, say where you want that person, and EdgeImage makes a new picture with that face in it. <b>Only use photos of yourself, or people who said yes.</b> Best results: face looking at the camera, good light, nobody else in the photo.</p>
@@ -136,18 +136,15 @@ footer{font-size:13px;color:#475569;text-align:center;padding:24px 14px 40px;lin
 "use strict";
 var $=function(id){return document.getElementById(id)};
 var STYLES=[
- ["None",""],["Photoreal","ultra photorealistic, sharp detail, natural light"],
- ["Cinematic","cinematic film still, dramatic lighting, movie scene"],
- ["Anime","anime style, vibrant, clean lines"],["Cartoon","bold cartoon style, fun colors"],
- ["Logo","clean logo design, simple, centered, plain background"],
- ["Tattoo","tattoo design, bold black linework, white background"],
- ["Poster","movie poster art, dramatic composition"],["3D","3D render, Pixar style, soft lighting"],
- ["Painting","oil painting, rich brushstrokes"],["Neon","neon glow, cyberpunk, night"]
+ ["None",""],["Photoreal","photorealistic"],
+ ["Cinematic","cinematic"],["Anime","anime style"],["Cartoon","cartoon style"],
+ ["Logo","clean centered logo, plain background"],["Tattoo","tattoo design, bold linework"],
+ ["Poster","movie poster"],["3D","3D render"],["Painting","oil painting"],["Neon","neon night glow"]
 ];
 var SIZES=[["Square",1024,1024],["Portrait 📱",768,1344],["Wide",1344,768]];
 var MODELS=[
- ["Fast (Sana)","sana","Fast and reliable — a few seconds. Best for everyday pictures."],
- ["Best quality (FLUX)","flux","FLUX quality. Free line can be long — if it's busy, EdgeImage falls back to Fast automatically."]
+ ["Best match ⭐","enhance","AI reads your words carefully and fills in detail. Best for getting what you asked for."],
+ ["Exact words","exact","Uses only your exact words, nothing added. Try this if Best match adds stuff you didn't ask for."]
 ];
 var style=STYLES[1],size=SIZES[0],model=MODELS[0];
 var current=null,busy=false;
@@ -186,54 +183,74 @@ $("surpriseBtn").onclick=function(){
   $("prompt").value=IDEAS[Math.floor(Math.random()*IDEAS.length)];
   window.scrollTo({top:0,behavior:"smooth"});
 };
-function buildUrl(prompt,seed,m){
-  var full=prompt+(style[1]?(", "+style[1]):"");
-  return "https://image.pollinations.ai/prompt/"+encodeURIComponent(full)+
-    "?width="+size[1]+"&height="+size[2]+"&seed="+seed+"&model="+m+"&nologo=true";
+function buildUrl(prompt,seed,strong){
+  var full=strong
+    ? prompt+". Main subject: "+prompt+", clearly visible, centered, exactly as described, nothing else"
+    : prompt+(style[1]?(". Style: "+style[1]):"");
+  var enhance=(!strong&&model[1]==="enhance")?"&enhance=true":"";
+  return {url:"https://image.pollinations.ai/prompt/"+encodeURIComponent(full)+
+    "?width="+size[1]+"&height="+size[2]+"&seed="+seed+"&model=sana&nologo=true&referrer=edgeimage"+enhance,
+    sent:full};
 }
 function showErr(msg){var e=$("err");e.textContent=msg;e.style.display=msg?"block":"none"}
-function generate(newSeed){
+function generate(strong){
   var prompt=$("prompt").value.trim();
   if(!prompt){showErr("Type what picture you want first — or tap Surprise me.");return}
   if(busy)return;busy=true;showErr("");
-  var seed=newSeed?Math.floor(Math.random()*999999):(current&&current.prompt===prompt?current.seed:Math.floor(Math.random()*999999));
+  var seed=Math.floor(Math.random()*999999999);
   var btn=$("genBtn");btn.disabled=true;btn.textContent="🎨 Making your picture…";
-  $("stage").innerHTML='<div><div class="spin"></div>Making it… free AI can take 5–45 seconds.<br>Hang tight, Jared.</div>';
   var started=Date.now();
-  function attempt(m,isFallback){
-    var url=buildUrl(prompt,seed,m);
-    fetch(url).then(function(r){
+  function waiting(txt){$("stage").innerHTML='<div><div class="spin"></div>'+txt+'</div>'}
+  waiting("Making exactly this:<br><b>“"+prompt+"”</b><br>Free AI can take 5–45 seconds.");
+  function attempt(tries){
+    var built=buildUrl(prompt,seed,strong);
+    fetch(built.url,{cache:"no-store"}).then(function(r){
+      if(r.status===402||r.status===429){
+        return r.text().then(function(t){
+          var m=t.match(/Retry after (\d+)s/);
+          var wait=m?Math.min(50,parseInt(m[1],10)+2):46;
+          if(tries>0){
+            var left=wait;
+            waiting("Free AI line is busy (1 picture every 45 seconds).<br>Your picture is queued — making it in <b>"+left+"s</b>…<br>Don't tap anything, it goes by itself.");
+            var iv=setInterval(function(){left--;if(left<=0){clearInterval(iv);attempt(tries-1)}
+              else waiting("Free AI line is busy (1 picture every 45 seconds).<br>Your picture is queued — making it in <b>"+left+"s</b>…<br>Don't tap anything, it goes by itself.")},1000);
+            return null;
+          }
+          throw new Error("busy");
+        });
+      }
       if(!r.ok)throw new Error("busy "+r.status);
       return r.blob();
     }).then(function(blob){
+      if(!blob)return;
       if(blob.size<2000||blob.type.indexOf("image")!==0)throw new Error("bad image");
       var obj=URL.createObjectURL(blob);
-      current={prompt:prompt,seed:seed,url:url,blobUrl:obj,model:m,style:style[0],size:size[0]};
+      current={prompt:prompt,seed:seed,url:built.url,blobUrl:obj,model:model[0],style:style[0],size:size[0]};
       $("stage").innerHTML="";var img=document.createElement("img");img.src=obj;img.alt=prompt;$("stage").appendChild(img);
       var secs=Math.round((Date.now()-started)/1000);
-      $("meta").textContent="“"+prompt+"” • "+style[0]+" • "+size[0]+" • seed "+seed+" • "+secs+"s"+(isFallback?" • FLUX line was busy, made with Fast instead":"");
-      saveHistory(current);done();
+      $("meta").innerHTML="You asked: <b>“"+prompt.replace(/</g,"&lt;")+"”</b><br>Sent to AI: “"+built.sent.replace(/</g,"&lt;")+"”<br>"+style[0]+" • "+size[0]+" • "+model[0]+" • seed "+seed+" • "+secs+"s"+
+        "<br>Wrong picture? Tap <b>😤 Not what I asked</b> and it tries harder with a fresh roll.";
+      saveHistory(current,blob);done();
     }).catch(function(e){
-      if(m==="flux"&&!isFallback){attempt("sana",true);return}
-      showErr("The free AI line is busy right now. Wait a few seconds and tap Generate again — it usually goes through.");
+      showErr("The free AI line is jammed right now. Wait a minute and tap Generate again — your words are still in the box.");
       $("stage").textContent="No picture yet — tap Generate again.";
       done();
     });
   }
   function done(){busy=false;btn.disabled=false;btn.textContent="✨ Generate Picture"}
-  attempt(model[1],false);
+  attempt(2);
 }
 $("genBtn").onclick=function(){generate(false)};
-$("againBtn").onclick=function(){generate(true)};
+$("strongBtn").onclick=function(){generate(true)};
+$("againBtn").onclick=function(){generate(false)};
 function downloadBlob(blob,name){
   var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;
   document.body.appendChild(a);a.click();setTimeout(function(){a.remove()},400);
 }
 $("saveBtn").onclick=function(){
   if(!current){showErr("Make a picture first, then Save.");return}
-  fetch(current.url).then(function(r){return r.blob()}).then(function(b){
-    downloadBlob(b,"edgeimage-"+current.seed+".jpg");
-  }).catch(function(){window.open(current.url,"_blank")});
+  if(current.blobUrl){fetch(current.blobUrl).then(function(r){return r.blob()}).then(function(b){downloadBlob(b,"edgeimage-"+current.seed+".jpg")});return}
+  window.open(current.url,"_blank");
 };
 $("fullBtn").onclick=function(){
   if(!current){showErr("Make a picture first.");return}
@@ -246,17 +263,31 @@ $("copyBtn").onclick=function(){
 /* history */
 var HKEY="edgeimage-history";
 function getHist(){try{return JSON.parse(localStorage.getItem(HKEY)||"[]")}catch(e){return[]}}
-function saveHistory(c){
-  var h=getHist().filter(function(x){return x.url!==c.url});
-  h.unshift({prompt:c.prompt,seed:c.seed,url:c.url,model:c.model});
-  localStorage.setItem(HKEY,JSON.stringify(h.slice(0,60)));drawHist();
+function saveHistory(c,blob){
+  function store(thumb){
+    var h=getHist().filter(function(x){return x.url!==c.url});
+    h.unshift({prompt:c.prompt,seed:c.seed,url:c.url,model:c.model,thumb:thumb||""});
+    try{localStorage.setItem(HKEY,JSON.stringify(h.slice(0,30)))}
+    catch(e){try{localStorage.setItem(HKEY,JSON.stringify(h.slice(0,10)))}catch(e2){}}
+    drawHist();
+  }
+  if(!blob){store("");return}
+  var img=new Image();
+  img.onload=function(){
+    var cv=document.createElement("canvas");cv.width=256;cv.height=256;
+    var ctx=cv.getContext("2d"),sc=Math.max(256/img.naturalWidth,256/img.naturalHeight);
+    ctx.drawImage(img,(256-img.naturalWidth*sc)/2,(256-img.naturalHeight*sc)/2,img.naturalWidth*sc,img.naturalHeight*sc);
+    store(cv.toDataURL("image/jpeg",0.7));
+  };
+  img.onerror=function(){store("")};
+  img.src=URL.createObjectURL(blob);
 }
 function drawHist(){
   var h=getHist(),g=$("history");g.innerHTML="";
   if(!h.length){g.innerHTML='<p class="note">Nothing yet — your generated pictures land here.</p>';return}
   h.forEach(function(item,i){
     var f=document.createElement("figure");
-    var img=document.createElement("img");img.loading="lazy";img.src=item.url;img.alt=item.prompt;
+    var img=document.createElement("img");img.loading="lazy";img.src=item.thumb||"data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#131a26"/><text x="128" y="134" fill="#64748b" font-size="42" text-anchor="middle">🖼️</text></svg>');img.alt=item.prompt;
     img.onclick=function(){
       current={prompt:item.prompt,seed:item.seed,url:item.url,model:item.model};
       $("prompt").value=item.prompt;
