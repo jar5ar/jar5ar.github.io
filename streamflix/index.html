@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>StreamFlix — Watch Movies & TV Shows</title>
+<meta name="description" content="StreamFlix demo streaming app: movies, TV shows, trending, My List.">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#141414;color:#fff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{position:fixed;top:0;left:0;right:0;z-index:50;display:flex;align-items:center;gap:14px;padding:12px 16px;background:linear-gradient(180deg,rgba(0,0,0,.85),transparent)}
+.logo{color:#e50914;font-weight:900;font-size:26px;letter-spacing:.5px}
+nav{display:none;gap:14px;font-size:14px;color:#e5e5e5}
+@media(min-width:700px){nav{display:flex}}
+.search{margin-left:auto;background:rgba(0,0,0,.7);border:1px solid #555;color:#fff;border-radius:4px;padding:8px 10px;width:150px}
+.hero{min-height:78vh;display:flex;align-items:flex-end;padding:90px 16px 70px;background:linear-gradient(90deg,rgba(0,0,0,.85) 20%,transparent),linear-gradient(0deg,#141414,transparent 40%),radial-gradient(circle at 75% 30%,#7c2d12,#1a0533 55%,#000)}
+.hero h1{font-size:52px;margin:0;line-height:1;text-shadow:0 4px 24px #000}
+.hero p{max-width:520px;color:#e5e5e5;line-height:1.5}
+.btn{border:0;border-radius:4px;padding:12px 24px;font-size:17px;font-weight:800;cursor:pointer;margin-right:10px}
+.play{background:#fff;color:#000}.info{background:rgba(109,109,110,.7);color:#fff}
+main{margin-top:-50px;position:relative;z-index:2;padding-bottom:40px}
+.row{margin:22px 0}
+.row h2{font-size:19px;margin:0 16px 10px}
+.strip{display:flex;gap:8px;overflow-x:auto;padding:6px 16px 14px;scrollbar-width:none}
+.strip::-webkit-scrollbar{display:none}
+.card{flex:0 0 150px;cursor:pointer;transition:transform .2s}
+.card:active{transform:scale(.97)}
+@media(hover:hover){.card:hover{transform:scale(1.08);z-index:3}}
+.poster{height:215px;border-radius:6px;display:flex;flex-direction:column;justify-content:flex-end;padding:12px;position:relative;overflow:hidden}
+.poster:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 80% 15%,rgba(255,255,255,.35),transparent 45%),repeating-linear-gradient(115deg,transparent 0 18px,rgba(255,255,255,.05) 18px 20px)}
+.poster b{font-size:21px;line-height:1.05;text-shadow:0 2px 10px #000;position:relative}
+.poster span{font-size:11px;letter-spacing:2px;opacity:.85;position:relative}
+.meta{font-size:12px;color:#b3b3b3;margin-top:6px}
+.topnum{font-size:110px;font-weight:900;color:#141414;-webkit-text-stroke:3px #595959;line-height:.8;align-self:flex-end}
+.topwrap{display:flex;align-items:flex-end}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:80;display:none;align-items:flex-end;justify-content:center}
+.modal.open{display:flex}
+.sheet{background:#181818;width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:14px 14px 0 0}
+.sheet .poster{height:300px;border-radius:0}
+.sheet .body{padding:18px}
+.sheet h2{margin:0 0 8px;font-size:30px}
+.tags{color:#46d369;font-weight:700;font-size:14px}
+.tags i{color:#b3b3b3;font-style:normal;border:1px solid #555;padding:1px 6px;border-radius:3px}
+.close{position:absolute;top:14px;right:14px;background:#181818;color:#fff;border:0;width:38px;height:38px;border-radius:50%;font-size:18px;cursor:pointer;z-index:2}
+.player{position:fixed;inset:0;background:#000;z-index:90;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}
+.player.open{display:flex}
+.player h2{font-size:42px;margin:0 0 10px}
+.bar{width:min(640px,90vw);height:5px;background:#333;border-radius:99px;margin:26px 0;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:#e50914}
+.profiles{display:flex;gap:14px;padding:6px 16px}
+.prof{text-align:center;cursor:pointer}
+.prof div{width:72px;height:72px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:34px}
+.prof.on div{outline:3px solid #fff}
+footer{color:#737373;font-size:13px;padding:30px 16px;line-height:1.6}
+.hidden{display:none}
+</style></head><body>
+<header><div class="logo">STREAMFLIX</div>
+<nav><span>Home</span><span>TV Shows</span><span>Movies</span><span>My List</span></nav>
+<input class="search" id="search" placeholder="🔍 Search titles"></header>
+
+<section class="hero" id="hero">
+<div><div style="letter-spacing:3px;font-size:13px">STREAMFLIX ORIGINAL</div>
+<h1>Dune: Part Two</h1>
+<p>Paul Atreides unites with Chani and the Fremen while seeking revenge against the conspirators who destroyed his family. Facing a choice between the love of his life and the fate of the known universe.</p>
+<button class="btn play" onclick="playTitle(10)">▶ Play</button>
+<button class="btn info" onclick="openTitle(10)">ⓘ More Info</button></div>
+</section>
+
+<main id="rows"></main>
+<footer>StreamFlix demo app. Posters are generated artwork for testing; the player is a demo screen — no copyrighted video is streamed. My List is saved on this device.</footer>
+
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<div class="player" id="player">
+<button class="close" onclick="closePlayer()">✕</button>
+<div style="letter-spacing:3px;color:#e50914;font-weight:900">STREAMFLIX</div>
+<h2 id="pTitle"></h2><div id="pSub" style="color:#b3b3b3"></div>
+<div class="bar"><i id="pBar"></i></div>
+<button class="btn play" id="pBtn" onclick="togglePlay()">⏸ Pause</button>
+<p style="color:#737373">Demo player — plug in licensed video here to stream for real.</p>
+</div>
+
+<script>
+const TITLES=[{"id": 0, "title": "Stranger Things", "year": 2016, "rating": "TV-14", "dur": "4 Seasons", "genre": "Sci-Fi", "row": "tv", "desc": "A small town, a missing boy, and a terrifying alternate dimension.", "c1": "#1a0533", "c2": "#e50914"}, {"id": 1, "title": "Breaking Bad", "year": 2008, "rating": "TV-MA", "dur": "5 Seasons", "genre": "Drama", "row": "drama", "desc": "A chemistry teacher turns to cooking crystal meth to secure his family's future.", "c1": "#0f2e1a", "c2": "#2ecc71"}, {"id": 2, "title": "Money Heist", "year": 2017, "rating": "TV-MA", "dur": "5 Parts", "genre": "Thriller", "row": "trending", "desc": "A criminal mastermind plans the biggest heist in recorded history.", "c1": "#3d0c02", "c2": "#ff3b30"}, {"id": 3, "title": "The Witcher", "year": 2019, "rating": "TV-MA", "dur": "3 Seasons", "genre": "Fantasy", "row": "tv", "desc": "A mutated monster-hunter struggles to find his place in a brutal world.", "c1": "#111827", "c2": "#9ca3af"}, {"id": 4, "title": "Wednesday", "year": 2022, "rating": "TV-14", "dur": "2 Seasons", "genre": "Comedy", "row": "comedy", "desc": "Wednesday Addams investigates a mystery at Nevermore Academy.", "c1": "#1f1f23", "c2": "#7c3aed"}, {"id": 5, "title": "Squid Game", "year": 2021, "rating": "TV-MA", "dur": "3 Seasons", "genre": "Thriller", "row": "trending", "desc": "Hundreds of broke players accept a strange invitation to compete for a huge prize.", "c1": "#3b0764", "c2": "#ec4899"}, {"id": 6, "title": "The Dark Knight", "year": 2008, "rating": "PG-13", "dur": "2h 32m", "genre": "Action", "row": "action", "desc": "Batman raises the stakes in his war on crime in Gotham.", "c1": "#030712", "c2": "#2563eb"}, {"id": 7, "title": "Inception", "year": 2010, "rating": "PG-13", "dur": "2h 28m", "genre": "Sci-Fi", "row": "movies", "desc": "A thief who steals secrets from dreams is offered one last impossible job.", "c1": "#082f49", "c2": "#38bdf8"}, {"id": 8, "title": "Interstellar", "year": 2014, "rating": "PG-13", "dur": "2h 49m", "genre": "Sci-Fi", "row": "movies", "desc": "Explorers travel through a wormhole to find humanity a new home.", "c1": "#0c1226", "c2": "#f59e0b"}, {"id": 9, "title": "John Wick 4", "year": 2023, "rating": "R", "dur": "2h 49m", "genre": "Action", "row": "action", "desc": "John Wick uncovers a path to defeating the High Table.", "c1": "#1e1b4b", "c2": "#e50914"}, {"id": 10, "title": "Dune: Part Two", "year": 2024, "rating": "PG-13", "dur": "2h 46m", "genre": "Sci-Fi", "row": "trending", "desc": "Paul Atreides unites with the Fremen and wages war on House Harkonnen.", "c1": "#451a03", "c2": "#f97316"}, {"id": 11, "title": "Oppenheimer", "year": 2023, "rating": "R", "dur": "3h 0m", "genre": "Drama", "row": "drama", "desc": "The story of J. Robert Oppenheimer and the atomic bomb.", "c1": "#2a0a0a", "c2": "#fb923c"}, {"id": 12, "title": "Spider-Verse", "year": 2023, "rating": "PG", "dur": "2h 20m", "genre": "Animation", "row": "movies", "desc": "Miles Morales catapults across the Multiverse.", "c1": "#831843", "c2": "#22d3ee"}, {"id": 13, "title": "Top Gun: Maverick", "year": 2022, "rating": "PG-13", "dur": "2h 10m", "genre": "Action", "row": "action", "desc": "Maverick trains a new squad of graduates for an impossible mission.", "c1": "#082f49", "c2": "#facc15"}, {"id": 14, "title": "The Office", "year": 2005, "rating": "TV-14", "dur": "9 Seasons", "genre": "Comedy", "row": "comedy", "desc": "Everyday life of office employees at Dunder Mifflin.", "c1": "#134e4a", "c2": "#5eead4"}, {"id": 15, "title": "Friends", "year": 1994, "rating": "TV-14", "dur": "10 Seasons", "genre": "Comedy", "row": "comedy", "desc": "Six friends navigate life and love in Manhattan.", "c1": "#312e81", "c2": "#fbbf24"}, {"id": 16, "title": "Peaky Blinders", "year": 2013, "rating": "TV-MA", "dur": "6 Seasons", "genre": "Drama", "row": "drama", "desc": "A Birmingham gangster family rises after WWI.", "c1": "#18181b", "c2": "#a1a1aa"}, {"id": 17, "title": "The Last of Us", "year": 2023, "rating": "TV-MA", "dur": "2 Seasons", "genre": "Drama", "row": "tv", "desc": "Joel is hired to smuggle Ellie out of an oppressive quarantine zone.", "c1": "#1a2e05", "c2": "#84cc16"}, {"id": 18, "title": "Avatar: The Way of Water", "year": 2022, "rating": "PG-13", "dur": "3h 12m", "genre": "Adventure", "row": "movies", "desc": "Jake Sully and Neytiri protect their family on Pandora.", "c1": "#083344", "c2": "#06b6d4"}, {"id": 19, "title": "Avengers: Endgame", "year": 2019, "rating": "PG-13", "dur": "3h 1m", "genre": "Action", "row": "action", "desc": "The Avengers assemble once more to undo Thanos' snap.", "c1": "#1e3a8a", "c2": "#ef4444"}, {"id": 20, "title": "Joker", "year": 2019, "rating": "R", "dur": "2h 2m", "genre": "Drama", "row": "drama", "desc": "A failed comedian begins a slow descent into madness.", "c1": "#052e16", "c2": "#a3e635"}, {"id": 21, "title": "Deadpool & Wolverine", "year": 2024, "rating": "R", "dur": "2h 8m", "genre": "Comedy", "row": "comedy", "desc": "Wade Wilson is recruited for a mission that will change the MCU.", "c1": "#450a0a", "c2": "#facc15"}, {"id": 22, "title": "House of the Dragon", "year": 2022, "rating": "TV-MA", "dur": "2 Seasons", "genre": "Fantasy", "row": "tv", "desc": "The Targaryen dynasty at the absolute apex of its power.", "c1": "#2a0a0a", "c2": "#dc2626"}, {"id": 23, "title": "The Boys", "year": 2019, "rating": "TV-MA", "dur": "4 Seasons", "genre": "Action", "row": "tv", "desc": "A group of vigilantes set out to take down corrupt superheroes.", "c1": "#111827", "c2": "#e50914"}, {"id": 24, "title": "Extraction 2", "year": 2023, "rating": "R", "dur": "2h 2m", "genre": "Action", "row": "trending", "desc": "Tyler Rake is tasked with another deadly mission.", "c1": "#0f172a", "c2": "#38bdf8"}, {"id": 25, "title": "Glass Onion", "year": 2022, "rating": "PG-13", "dur": "2h 19m", "genre": "Mystery", "row": "movies", "desc": "Benoit Blanc investigates a murder on a private island.", "c1": "#713f12", "c2": "#fde68a"}, {"id": 26, "title": "Barbie", "year": 2023, "rating": "PG-13", "dur": "1h 54m", "genre": "Comedy", "row": "comedy", "desc": "Barbie suffers a crisis that leads her to question her world.", "c1": "#831843", "c2": "#f9a8d4"}, {"id": 27, "title": "The Shawshank Redemption", "year": 1994, "rating": "R", "dur": "2h 22m", "genre": "Drama", "row": "drama", "desc": "Imprisoned banker Andy Dufresne forms an unlikely friendship.", "c1": "#1c1917", "c2": "#d6d3d1"}, {"id": 28, "title": "Pulp Fiction", "year": 1994, "rating": "R", "dur": "2h 34m", "genre": "Crime", "row": "movies", "desc": "The lives of two mob hitmen intertwine in tales of violence and redemption.", "c1": "#450a0a", "c2": "#fbbf24"}, {"id": 29, "title": "The Matrix", "year": 1999, "rating": "R", "dur": "2h 16m", "genre": "Sci-Fi", "row": "movies", "desc": "A hacker learns reality is a simulation and joins a rebellion.", "c1": "#022c22", "c2": "#22c55e"}, {"id": 30, "title": "Narcos", "year": 2015, "rating": "TV-MA", "dur": "3 Seasons", "genre": "Crime", "row": "tv", "desc": "The true story of Colombia's infamously violent drug cartels.", "c1": "#292524", "c2": "#eab308"}, {"id": 31, "title": "Lupin", "year": 2021, "rating": "TV-MA", "dur": "3 Parts", "genre": "Mystery", "row": "trending", "desc": "Inspired by Ars\u00e8ne Lupin, gentleman thief Assane Diop seeks revenge.", "c1": "#172554", "c2": "#93c5fd"}, {"id": 32, "title": "Bridgerton", "year": 2020, "rating": "TV-MA", "dur": "3 Seasons", "genre": "Romance", "row": "tv", "desc": "The eight close-knit Bridgerton siblings look for love in London.", "c1": "#4a044e", "c2": "#f0abfc"}, {"id": 33, "title": "Mission: Impossible 7", "year": 2023, "rating": "PG-13", "dur": "2h 43m", "genre": "Action", "row": "action", "desc": "Ethan Hunt races to stop a terrifying new weapon.", "c1": "#0c1226", "c2": "#60a5fa"}, {"id": 34, "title": "Superbad", "year": 2007, "rating": "R", "dur": "1h 53m", "genre": "Comedy", "row": "comedy", "desc": "Two co-dependent high school seniors plan a legendary party.", "c1": "#365314", "c2": "#bef264"}, {"id": 35, "title": "True Detective", "year": 2014, "rating": "TV-MA", "dur": "4 Seasons", "genre": "Crime", "row": "drama", "desc": "Seasonal anthology of detectives hunting dark killers.", "c1": "#1c1917", "c2": "#78716c"}];
+const ROWS=[["trending","🔥 Trending Now"],["movies","Movies"],["tv","TV Shows"],["action","Action & Adventure"],["comedy","Comedies"],["drama","Dramas"],["top10","Top 10 Today"],["mylist","My List"]];
+let myList=JSON.parse(localStorage.getItem('streamflix-list')||'[]');
+let profile=localStorage.getItem('streamflix-profile')||'Jared';
+const $=id=>document.getElementById(id);
+function poster(t){return `<div class="poster" style="background:linear-gradient(160deg,${t.c2},${t.c1} 70%)"><span>STREAMFLIX</span><b>${t.title}</b></div>`}
+function card(t,top){return `<div class="card" onclick="openTitle(${t.id})">${top?`<div class="topwrap"><div class="topnum">${top}</div><div style="flex:1">${poster(t)}</div></div>`:poster(t)}<div class="meta">${t.year} • ${t.rating} • ${t.genre}</div></div>`}
+function render(filter=''){
+ const f=filter.trim().toLowerCase();
+ let h=`<section class="row"><h2>Who's watching?</h2><div class="profiles">`+
+ [['Jared','😎','#e50914'],['Family','🍿','#2563eb'],['Kids','🧸','#f59e0b'],['Guest','👤','#16a34a']]
+ .map(p=>`<div class="prof ${profile===p[0]?'on':''}" onclick="setProfile('${p[0]}')"><div style="background:${p[2]}">${p[1]}</div><div style="width:auto;height:auto;background:none;font-size:14px;margin-top:6px">${p[0]}</div></div>`).join('')+`</div></section>`;
+ if(f){const hits=TITLES.filter(t=>(t.title+' '+t.genre).toLowerCase().includes(f));
+  h+=`<section class="row"><h2>Results for “${filter}” (${hits.length})</h2><div class="strip">${hits.map(t=>card(t)).join('')||'<p style="color:#b3b3b3">No titles found.</p>'}</div></section>`;
+ }else{
+  for(const [key,label] of ROWS){
+   let items;
+   if(key==='top10')items=TITLES.slice(0,10);
+   else if(key==='mylist')items=TITLES.filter(t=>myList.includes(t.id));
+   else if(key==='trending')items=TITLES.filter(t=>t.row==='trending').concat(TITLES.slice(0,4));
+   else items=TITLES.filter(t=>t.row===key);
+   if(!items.length&&key==='mylist')continue;
+   h+=`<section class="row"><h2>${label}</h2><div class="strip">${items.map((t,i)=>card(t,key==='top10'?i+1:0)).join('')}</div></section>`;
+  }}
+ $('rows').innerHTML=h;
+}
+function setProfile(p){profile=p;localStorage.setItem('streamflix-profile',p);render($('search').value)}
+function openTitle(id){const t=TITLES[id],inList=myList.includes(id);
+ $('sheet').innerHTML=`<div style="position:relative">${poster(t)}<button class="close" onclick="closeModal()">✕</button></div>
+ <div class="body"><h2>${t.title}</h2>
+ <p class="tags">97% Match <i>${t.rating}</i> <i>${t.dur}</i> <i>HD</i></p>
+ <p style="color:#b3b3b3">${t.year} • ${t.genre}</p><p style="line-height:1.55">${t.desc}</p>
+ <button class="btn play" onclick="playTitle(${id})">▶ Play</button>
+ <button class="btn info" onclick="toggleList(${id})">${inList?'✓ In My List':'+ My List'}</button></div>`;
+ $('modal').classList.add('open');}
+function closeModal(){$('modal').classList.remove('open')}
+$('modal').onclick=e=>{if(e.target.id==='modal')closeModal()};
+function toggleList(id){myList=myList.includes(id)?myList.filter(x=>x!==id):[...myList,id];
+ localStorage.setItem('streamflix-list',JSON.stringify(myList));openTitle(id);render($('search').value)}
+let playing=false,prog=0,timer=null;
+function playTitle(id){const t=TITLES[id];closeModal();
+ $('pTitle').textContent=t.title;$('pSub').textContent=`${t.year} • ${t.rating} • ${t.dur} • ${t.genre}`;
+ $('player').classList.add('open');prog=0;playing=true;$('pBtn').textContent='⏸ Pause';
+ clearInterval(timer);timer=setInterval(()=>{if(playing&&prog<100){prog+=.4;$('pBar').style.width=prog+'%'}},200)}
+function togglePlay(){playing=!playing;$('pBtn').textContent=playing?'⏸ Pause':'▶ Play'}
+function closePlayer(){$('player').classList.remove('open');clearInterval(timer)}
+$('search').oninput=e=>{render(e.target.value);$('hero').style.display=e.target.value?'none':'flex'};
+render();
+</script></body></html>
