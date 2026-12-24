@@ -81,8 +81,30 @@ footer{font-size:13px;color:#475569;text-align:center;padding:24px 14px 40px;lin
     <button class="btn" id="fullBtn">🔍 Full size</button>
   </div>
 
+
+  <h2>🧑‍🎨 Pictures that look like YOU</h2>
+  <p class="note">Put in a clear photo of a face, say where you want that person, and EdgeImage makes a new picture with that face in it. <b>Only use photos of yourself, or people who said yes.</b> Best results: face looking at the camera, good light, nobody else in the photo.</p>
+  <label class="btn" style="display:flex;align-items:center;justify-content:center;margin-top:6px">📂 1. Put in the face photo
+    <input type="file" id="faceUpload" accept="image/*" hidden>
+  </label>
+  <div id="facePreview" style="display:none;margin-top:10px;text-align:center">
+    <img id="faceImg" alt="Your face photo" style="max-width:180px;border-radius:14px;border:2px solid #22d3ee">
+    <div class="note">✅ Face photo in. Now say the scene:</div>
+  </div>
+  <label for="facePrompt">2. Where should they be?</label>
+  <textarea id="facePrompt" placeholder="Example: standing in front of a black Maybach in Las Vegas at night, wearing a suit and sunglasses"></textarea>
+  <div class="chips" id="sceneChips" style="margin-top:10px"></div>
+  <label style="text-transform:none;letter-spacing:0;font-size:15px;color:#cbd5e1;display:flex;gap:10px;align-items:flex-start;margin-top:16px">
+    <input type="checkbox" id="faceAgree" style="width:26px;height:26px;flex:none;accent-color:#22d3ee">
+    <span>I get it: when I tap the button below, my face photo is sent to a free AI face service (Hugging Face) so it can put the face in the picture. It is not sent anywhere until I tap.</span>
+  </label>
+  <button class="bigbtn" id="faceBtn" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#1c0a00">🧑‍🎨 Make picture with this face</button>
+  <div class="err" id="faceErr"></div>
+  <div class="note" id="faceStatus" style="margin-top:10px"></div>
+  <p class="note">How it works: EdgeImage first paints the scene with a person in it, then the face service puts your face on that person. Two free AI steps, so it can take 30–90 seconds. If the free line is busy, wait a bit and tap again.</p>
+
   <h2>📷 Edit a photo</h2>
-  <p class="note">Upload a photo from your phone and fix it up right here — brightness, color, black &amp; white, rotate, square crop, words on top. These edits happen on your phone (filters, not AI). AI re-making of an uploaded photo needs a paid GPU key, so that part isn't free — everything below is.</p>
+  <p class="note">Upload a photo from your phone and fix it up right here — brightness, color, black &amp; white, rotate, square crop, words on top. These edits happen on your phone (filters, not AI). For AI pictures with your face, use the section above.</p>
   <label class="btn" style="display:flex;align-items:center;justify-content:center;margin-top:6px">📂 Upload a photo
     <input type="file" id="upload" accept="image/*" hidden>
   </label>
@@ -249,6 +271,121 @@ function drawHist(){
   });
 }
 drawHist();
+
+/* face mode: scene via Pollinations + face swap via free HF Space */
+var faceDataUrl=null,faceBusy=false;
+var SCENES=[
+ ["🎰 Vegas luxury","standing in front of a black luxury car in Las Vegas at night, neon casino lights, wearing a sharp suit"],
+ ["🏍️ Motorcycle","sitting on a black motorcycle on a city street at sunset, leather jacket"],
+ ["🏖️ Beach","standing on a tropical beach, palm trees, turquoise ocean, sunny day, casual summer clothes"],
+ ["🕴️ Boss office","sitting like a boss in a fancy office with a city skyline window, suit and tie"],
+ ["🏔️ Mountains","standing on a mountain top above the clouds at sunrise, hiking jacket"],
+ ["🌟 Red carpet","on a red carpet at a movie premiere, cameras flashing, dressed sharp"],
+ ["🚀 Astronaut","wearing an astronaut suit on the moon, Earth in the sky"],
+ ["🏋️ Gym","in a gym flexing after a workout, tank top, dramatic lighting"]
+];
+(function(){
+  var box=$("sceneChips");
+  SCENES.forEach(function(sc){
+    var b=document.createElement("button");b.className="chip";b.textContent=sc[0];
+    b.onclick=function(){$("facePrompt").value=sc[1]};box.appendChild(b);
+  });
+})();
+function fileToDataUrl(file,maxDim,cb){
+  var img=new Image();
+  img.onload=function(){
+    var w=img.naturalWidth,h=img.naturalHeight;
+    var sc=Math.min(1,maxDim/Math.max(w,h));
+    var c=document.createElement("canvas");c.width=Math.round(w*sc);c.height=Math.round(h*sc);
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    cb(c.toDataURL("image/jpeg",0.88));
+  };
+  img.src=URL.createObjectURL(file);
+}
+$("faceUpload").addEventListener("change",function(ev){
+  var file=ev.target.files[0];if(!file)return;
+  fileToDataUrl(file,768,function(d){
+    faceDataUrl=d;$("faceImg").src=d;$("facePreview").style.display="block";
+    $("faceErr").style.display="none";
+  });
+});
+function faceShowErr(m){var e=$("faceErr");e.textContent=m;e.style.display=m?"block":"none"}
+function blobToDataUrl(blob){return new Promise(function(res,rej){
+  var r=new FileReader();r.onload=function(){res(r.result)};r.onerror=rej;r.readAsDataURL(blob);
+})}
+function swapFace(faceUrl,sceneUrl){
+  var payload={data:[{url:faceUrl,meta:{_type:"gradio.FileData"}},{url:sceneUrl,meta:{_type:"gradio.FileData"}}]};
+  return fetch("https://tonyassi-face-swap.hf.space/gradio_api/call/swap_faces",{
+    method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)
+  }).then(function(r){if(!r.ok)throw new Error("swap join "+r.status);return r.json()})
+  .then(function(j){
+    return fetch("https://tonyassi-face-swap.hf.space/gradio_api/call/swap_faces/"+j.event_id);
+  }).then(function(r){if(!r.ok)throw new Error("swap result "+r.status);return r.text()})
+  .then(function(txt){
+    if(txt.indexOf("event: error")>=0)throw new Error("swap service error");
+    var m=txt.match(/data: (\[.*\])/s);
+    if(!m)throw new Error("no swap result");
+    var arr=JSON.parse(m[1]);
+    if(!arr[0]||!arr[0].url)throw new Error("no swap image");
+    return arr[0].url;
+  });
+}
+$("faceBtn").onclick=function(){
+  if(faceBusy)return;
+  var scene=$("facePrompt").value.trim();
+  if(!faceDataUrl){faceShowErr("Put in the face photo first — tap the orange section's upload button.");return}
+  if(!scene){faceShowErr("Say where they should be — or tap one of the scene buttons.");return}
+  if(!$("faceAgree").checked){faceShowErr("Tick the box first so you know your photo gets sent to the free AI face service when you tap.");return}
+  faceBusy=true;faceShowErr("");
+  var btn=$("faceBtn");btn.disabled=true;btn.textContent="🧑‍🎨 Working on it…";
+  var started=Date.now();
+  function status(m){$("faceStatus").textContent=m}
+  $("stage").innerHTML='<div><div class="spin"></div>Step 1 of 2: painting the scene…</div>';
+  status("Step 1 of 2: painting the scene with a person in it…");
+  window.scrollTo({top:$("stage").offsetTop-80,behavior:"smooth"});
+  var seed=Math.floor(Math.random()*999999);
+  var basePrompt="one person "+scene+", face clearly visible looking at the camera, photorealistic, sharp detail";
+  var baseUrl="https://image.pollinations.ai/prompt/"+encodeURIComponent(basePrompt)+
+    "?width=768&height=1024&seed="+seed+"&model=sana&nologo=true";
+  function fetchBase(tries){
+    return fetch(baseUrl).then(function(r){
+      if(!r.ok)throw new Error("busy "+r.status);
+      return r.blob();
+    }).then(function(b){
+      if(b.size<2000||b.type.indexOf("image")!==0)throw new Error("bad base");
+      return b;
+    }).catch(function(e){
+      if(tries>0){status("Free AI line is busy — waiting 20 seconds, then trying again…");
+        return new Promise(function(res){setTimeout(res,20000)}).then(function(){return fetchBase(tries-1)});}
+      throw e;
+    });
+  }
+  fetchBase(2).then(function(blob){return blobToDataUrl(blob)})
+  .then(function(sceneData){
+    status("Step 2 of 2: putting the face in the picture… (can take ~30 seconds)");
+    $("stage").innerHTML='<div><div class="spin"></div>Step 2 of 2: putting the face in…</div>';
+    return swapFace(faceDataUrl,sceneData);
+  }).then(function(resultUrl){
+    return fetch(resultUrl).then(function(r){return r.blob()}).then(function(b){
+      return {url:resultUrl,blob:b};
+    });
+  }).then(function(res){
+    var obj=URL.createObjectURL(res.blob);
+    current={prompt:scene+" (with my face)",seed:seed,url:res.url,blobUrl:obj,model:"face",style:"Face",size:"Portrait"};
+    $("stage").innerHTML="";var img=document.createElement("img");img.src=obj;img.alt=scene;$("stage").appendChild(img);
+    var secs=Math.round((Date.now()-started)/1000);
+    $("meta").textContent="“"+scene+"” • with your face • "+secs+"s • Tap Save below to keep it on your phone.";
+    status("✅ Done! Tap Save under the picture to keep it.");
+    saveHistory(current);
+  }).catch(function(e){
+    faceShowErr("That didn't go through — the free AI services get busy. Wait a minute and tap the button again. ("+e.message+")");
+    status("");
+    $("stage").textContent="No picture yet — tap the face button again.";
+  }).then(function(){
+    faceBusy=false;btn.disabled=false;btn.textContent="🧑‍🎨 Make picture with this face";
+  });
+};
+
 /* photo edit (on-phone filters) */
 var editImg=null,rot=0,square=false,bw=false;
 $("upload").addEventListener("change",function(ev){
