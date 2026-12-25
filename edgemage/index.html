@@ -66,10 +66,12 @@ footer{font-size:13px;color:#7d6aa8;text-align:center;padding:24px 14px 40px;lin
 <!-- PICTURES -->
 <section class="panel on" id="panel-pic">
   <label for="prompt">What picture do you want?</label>
-  <textarea id="prompt" placeholder="Example: a real 35 year old man, short dark hair, black t-shirt, city street, daylight"></textarea>
+  <textarea id="prompt" placeholder="Example: a real 35 year old man, short dark hair, black t-shirt and jeans, standing on a city street, daylight"></textarea>
   <button class="btn" id="surpriseBtn" style="width:100%;margin-top:10px">🎲 Surprise me with an idea</button>
-  <p class="note" style="margin-top:10px">📸 <b>Want a real-looking person?</b> Describe them like a photo: age, hair, clothes, place, lighting. Example: "a real 35 year old man, short dark hair, black t-shirt, city street, daylight". Or tap one:</p>
+  <p class="note" style="margin-top:10px">📸 <b>Want a real-looking person?</b> Describe them like a photo: age, hair, clothes, place, lighting. Example: "a real 35 year old man, short dark hair, black t-shirt and jeans, standing on a city street, daylight". Full body is on by default. Or tap one:</p>
   <div class="chips" id="peopleChips" style="margin-top:8px"></div>
+  <label>Framing — whole body or face?</label><div class="chips" id="framings"></div>
+  <p class="note">🧍 <b>Full body is the default</b> — head to toe in the picture, not just a face. Pick Half body or Face only if you want it closer.</p>
   <label>Style</label><div class="chips" id="styles"></div>
   <label>Size</label><div class="chips" id="sizes"></div>
   <label>AI model</label><div class="chips" id="models"></div>
@@ -99,6 +101,8 @@ footer{font-size:13px;color:#7d6aa8;text-align:center;padding:24px 14px 40px;lin
   <label for="vidPrompt">What should the video show?</label>
   <textarea id="vidPrompt" placeholder="Example: a black motorcycle outside a Las Vegas casino at night, neon, rain"></textarea>
   <button class="btn" id="vidSurprise" style="width:100%;margin-top:10px">🎲 Surprise me</button>
+  <label>Framing — whole body or face?</label><div class="chips" id="vidFramings"></div>
+  <p class="note">🧍 Full body default — the video keeps the whole figure in frame with safe margins, it does not crop down to a face.</p>
   <label>Or start from your own photo</label>
   <label class="btn" style="display:flex;align-items:center;justify-content:center;margin-top:0">📂 Upload a photo to animate
     <input type="file" id="vidUpload" accept="image/*" hidden>
@@ -140,6 +144,8 @@ footer{font-size:13px;color:#7d6aa8;text-align:center;padding:24px 14px 40px;lin
   <label for="facePrompt">2. Where should they be?</label>
   <textarea id="facePrompt" placeholder="Example: standing in front of a black Maybach in Las Vegas at night, wearing a suit and sunglasses"></textarea>
   <div class="chips" id="sceneChips" style="margin-top:10px"></div>
+  <label>Framing — whole body or face?</label><div class="chips" id="faceFramings"></div>
+  <p class="note" id="faceFrameNote">🧍 Full body default: head to toe, face still visible for the swap. Heads up — in a full-body shot the face is smaller, so the swap can be less detailed. Pick 🙂 Face if you want a bigger, sharper face.</p>
   <label style="text-transform:none;letter-spacing:0;font-size:15px;color:#ddd2f7;display:flex;gap:10px;align-items:flex-start;margin-top:16px">
     <input type="checkbox" id="faceAgree" style="width:26px;height:26px;flex:none;accent-color:#a855f7">
     <span>I get it: when I tap the button below, my face photo is sent to a free AI face service (Hugging Face) so it can put the face in the picture. It is not sent anywhere until I tap.</span>
@@ -182,7 +188,7 @@ footer{font-size:13px;color:#7d6aa8;text-align:center;padding:24px 14px 40px;lin
   </div>
 </section>
 </main>
-<footer>EdgeMage runs on a free AI picture service (Pollinations) + video made on your phone.<br>Free means 1 AI picture every ~45 seconds — EdgeMage queues for you.<br>Made for Jared. 🪄</footer>
+<footer>EdgeMage runs on a free AI picture service (Pollinations) + video made on your phone.<br>Free means 1 AI picture every ~45 seconds — EdgeMage queues for you.<br>EdgeMage itself adds no content filters or blocked words — your words go to the AI as typed. The free upstream services (Pollinations / Hugging Face) have their own limits the app cannot remove; if they refuse a picture, that refusal is theirs, not EdgeMage's.<br>Made for Jared. 🪄</footer>
 <script>
 "use strict";
 var $=function(id){return document.getElementById(id)};
@@ -246,6 +252,17 @@ var SIZES=[["Square",1024,1024],["Portrait 📱",768,1344],["Wide",1344,768]];
 var MODELS=[["Best match ⭐","enhance","AI reads your words carefully and fills in detail. Best for getting what you asked for."],
  ["Exact words","exact","Uses only your exact words, nothing added."]];
 var style=STYLES[0],size=SIZES[1],model=MODELS[0],current=null,busy=false;
+var FRAMINGS=[["🧍 Full body","full"],["👤 Half body","half"],["🙂 Face","face"]];
+var framing=FRAMINGS[0];
+function framingSuffix(){
+  if(framing[1]==="half")return "half body shot, waist up, upper body fully in frame, not a close-up headshot";
+  if(framing[1]==="face")return "close-up face portrait, head and shoulders, face large in frame";
+  return "full body shot, head to toe fully visible, entire figure in frame standing, feet visible, whole body not cropped, not close-up, not portrait headshot, wide enough framing with space around the whole body";
+}
+function withFraming(prompt,force){
+  if(!force&&!PERSON_RE.test(prompt)&&style[1]!=="real")return prompt;
+  return prompt+", "+framingSuffix();
+}
 function chips(el,items,get,set){
   el.innerHTML="";
   items.forEach(function(it){
@@ -254,6 +271,9 @@ function chips(el,items,get,set){
   });
 }
 function drawChips(){
+  ["framings","vidFramings","faceFramings"].forEach(function(id){
+    chips($(id),FRAMINGS,function(){return framing},function(v){framing=v;drawChips()});
+  });
   chips($("styles"),STYLES,function(){return style},function(v){style=v});
   chips($("sizes"),SIZES,function(){return size},function(v){size=v});
   chips($("models"),MODELS,function(){return model},function(v){model=v;$("modelNote").textContent=v[2]});
@@ -268,16 +288,16 @@ function realismPrompt(prompt,strong){
   var wantReal = style[1]==="real" || (PERSON_RE.test(prompt) && NONREAL.indexOf(style[0])<0);
   if(!wantReal) return null;
   var base=prompt.replace(/^(a |an |the )?(photo|photograph|picture|image) of /i,"");
-  var sent="RAW photograph of "+base+REAL_SUFFIX;
+  var sent="RAW photograph of "+base+", "+framingSuffix()+REAL_SUFFIX;
   if(strong) sent+=". Main subject: "+base+", clearly visible, centered, exactly as described";
   else if(style[1] && style[1]!=="real") sent+=". Style: "+style[1];
   return sent;
 }
 var PEOPLE_IDEAS=[
- ["\u{1F468} Man portrait","a real 35 year old man, short dark hair, light stubble, black t-shirt, looking at camera, city street in daylight"],
- ["\u{1F469} Woman portrait","a real 30 year old woman, long brown hair, natural makeup, denim jacket, smiling at camera, sunny street"],
- ["\u{1F9CD} Full body","a real 40 year old man, short hair, jeans and boots, full body standing next to a black motorcycle, parking lot, daylight"],
- ["\u{1F933} Selfie style","a real 28 year old woman, curly hair, hoodie, selfie photo at arm's length, coffee shop, window light"]
+ ["\u{1F468} Man, full body","a real 35 year old man, short dark hair, light stubble, black t-shirt and jeans, standing on a city street in daylight"],
+ ["\u{1F469} Woman, full body","a real 30 year old woman, long brown hair, natural makeup, denim jacket and jeans, standing on a sunny street"],
+ ["\u{1F9CD} Full body + bike","a real 40 year old man, short hair, jeans and boots, standing next to a black motorcycle, parking lot, daylight"],
+ ["\u{1F469} Woman, full body 2","a real 28 year old woman, curly hair, hoodie and leggings, standing outside a coffee shop, window light"]
 ];
 function drawPeopleChips(){
   var el=$("peopleChips"); if(!el) return; el.innerHTML="";
@@ -316,8 +336,9 @@ function generate(strong){
   var seed=Math.floor(Math.random()*999999999);
   var btn=$("genBtn");btn.disabled=true;btn.textContent="🪄 Making your picture…";
   var started=Date.now();
-  var sent=realismPrompt(prompt,strong)||(strong?prompt+". Main subject: "+prompt+", clearly visible, centered, exactly as described, nothing else"
-                 :prompt+(style[1]&&style[1]!=="real"?(". Style: "+style[1]):""));
+  var framed=withFraming(prompt,false);
+  var sent=realismPrompt(prompt,strong)||(strong?framed+". Main subject: "+prompt+", clearly visible, centered, exactly as described, nothing else"
+                 :framed+(style[1]&&style[1]!=="real"?(". Style: "+style[1]):""));
   function waiting(txt){$("stage").innerHTML='<div><div class="spin"></div>'+txt+'</div>'}
   waiting("Making exactly this:<br><b>“"+esc(prompt)+"”</b><br>Free AI can take 5–45 seconds.");
   aiImage(sent,size[1],size[2],seed,!strong&&model[1]==="enhance"&&style[1]!=="real"&&!PERSON_RE.test(prompt),function(left){
@@ -327,7 +348,7 @@ function generate(strong){
     current={prompt:prompt,seed:seed,url:res.url,blobUrl:obj,model:model[0]};
     $("stage").innerHTML="";var img=document.createElement("img");img.src=obj;img.alt=prompt;$("stage").appendChild(img);
     $("meta").innerHTML="You asked: <b>“"+esc(prompt)+"”</b><br>"+style[0]+" • "+size[0]+" • "+model[0]+" • seed "+seed+" • "+Math.round((Date.now()-started)/1000)+"s"+
-      "<br>Wrong picture? Tap <b>😤 Not what I asked</b>. Like it? Tap <b>🎬 Make it a video</b>.";
+      "<br>Framing: "+framing[0]+"<br>Wrong picture? Tap <b>😤 Not what I asked</b>. Like it? Tap <b>🎬 Make it a video</b>.";
     saveHistory(current,res.blob);
   }).catch(function(){
     showErr("err","The free AI line is jammed right now. Wait a minute and tap Generate again — your words are still in the box.");
@@ -427,19 +448,26 @@ function drawCover(ctx,img,W,H,scale,ox,oy,rot){
   ctx.save();ctx.translate(W/2+ox,H/2+oy);if(rot)ctx.rotate(rot);
   ctx.drawImage(img,-dw/2,-dh/2,dw,dh);ctx.restore();
 }
+function drawWhole(ctx,img,W,H,scale,ox,oy,rot){
+  /* contain-fit: whole figure stays in frame, never cropped to a face */
+  var base=Math.min(W/img.naturalWidth,H/img.naturalHeight)*0.96;
+  var dw=img.naturalWidth*base*scale,dh=img.naturalHeight*base*scale;
+  ctx.save();ctx.translate(W/2+ox,H/2+oy);if(rot)ctx.rotate(rot);
+  ctx.drawImage(img,-dw/2,-dh/2,dw,dh);ctx.restore();
+}
 function frameTransform(kind,t,W,H){
   /* t 0..1, returns scale,ox,oy,rot */
   var e=t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2; /* easeInOutCubic */
   switch(kind){
-    case "zoomin":return[1.02+0.28*e,0,0,0];
-    case "zoomout":return[1.32-0.28*e,0,0,0];
-    case "pan":return[1.22,(0.5-e)*W*0.16,0,0];
-    case "pulse":return[1.08+0.07*Math.sin(t*Math.PI*4),0,0,0];
-    case "spin":return[1.35,0,0,(e-0.5)*0.22];
-    case "drift":return[1.18,0,(0.5-e)*H*0.12,0];
-    case "parallax":return[1.10+0.16*e,(0.5-e)*W*0.05,(0.5-e)*H*0.03,0];
+    case "zoomin":return[0.92+0.08*e,0,0,0];
+    case "zoomout":return[1.0-0.08*e,0,0,0];
+    case "pan":return[0.96,(0.5-e)*W*0.03,0,0];
+    case "pulse":return[0.96+0.03*Math.sin(t*Math.PI*4),0,0,0];
+    case "spin":return[0.90,0,0,(e-0.5)*0.10];
+    case "drift":return[0.96,0,(0.5-e)*H*0.025,0];
+    case "parallax":return[0.94+0.05*e,(0.5-e)*W*0.02,(0.5-e)*H*0.012,0];
   }
-  return[1.05,0,0,0];
+  return[0.96,0,0,0];
 }
 var grainCv=null;
 function makeGrain(){
@@ -459,7 +487,7 @@ function lookFilter(){
 }
 function grainAlpha(){return look[1]==="vintage"?0.14:look[1]==="clean"?0:0.06}
 function vidPromptSent(prompt){
-  if(PERSON_RE.test(prompt))return "RAW photograph of "+prompt.replace(/^(a |an |the )?(photo|photograph|picture|image) of /i,"")+REAL_SUFFIX+", cinematic film still";
+  if(PERSON_RE.test(prompt))return "RAW photograph of "+prompt.replace(/^(a |an |the )?(photo|photograph|picture|image) of /i,"")+", "+framingSuffix()+REAL_SUFFIX+", cinematic film still";
   return prompt+". Cinematic film still, dramatic lighting, ultra detailed, photorealistic, not cartoon";
 }
 function recordVideo(images,seconds,kind,text,onProgress){
@@ -494,22 +522,14 @@ function recordVideo(images,seconds,kind,text,onProgress){
         var tr=frameTransform(kind,lt,W,H);
         ctx.globalAlpha=alpha;
         try{ctx.filter=lookFilter()}catch(e){}
-        if(kind==="parallax"){
-          /* blurred background drifts one way, sharp picture the other = depth */
-          try{ctx.filter="blur(22px) brightness(0.65) saturate(1.2)"}catch(e){}
-          drawCover(ctx,img,W,H,1.45,-tr[1]*1.6,-tr[2]*1.6,0);
-          try{ctx.filter=lookFilter()}catch(e){}
-          ctx.save();
-          ctx.shadowColor="rgba(0,0,0,.65)";ctx.shadowBlur=50;
-          var iw=W*0.94,ih=H*0.94;
-          ctx.beginPath();
-          if(ctx.roundRect)ctx.roundRect((W-iw)/2+tr[1]+swayX,(H-ih)/2+tr[2]+swayY,iw,ih,26);else ctx.rect((W-iw)/2+tr[1],(H-ih)/2+tr[2],iw,ih);
-          ctx.clip();
-          drawCover(ctx,img,W,H,tr[0],tr[1]+swayX,tr[2]+swayY,0);
-          ctx.restore();
-        }else{
-          drawCover(ctx,img,W,H,tr[0],tr[1]+swayX,tr[2]+swayY,tr[3]);
-        }
+        /* blurred fill behind, whole picture in front — figure never cropped */
+        try{ctx.filter="blur(22px) brightness(0.65) saturate(1.2)"}catch(e){}
+        drawCover(ctx,img,W,H,1.45,-tr[1]*1.6,-tr[2]*1.6,0);
+        try{ctx.filter=lookFilter()}catch(e){}
+        ctx.save();
+        ctx.shadowColor="rgba(0,0,0,.65)";ctx.shadowBlur=50;
+        drawWhole(ctx,img,W,H,tr[0],tr[1]+swayX,tr[2]+swayY,tr[3]);
+        ctx.restore();
         try{ctx.filter="none"}catch(e){}
         ctx.globalAlpha=1;
       }
@@ -602,7 +622,7 @@ $("vidBtn").onclick=function(){
   }else{
     vidWaiting("Step 1: painting the AI picture…<br><b>“"+esc(prompt)+"”</b>");
     var seed=Math.floor(Math.random()*999999999);
-    var w=vidSize[1]>=vidSize[2]?1024:768,h=vidSize[1]>=vidSize[2]?768:1024;
+    var w=vidSize[1]>=vidSize[2]?1024:768,h=vidSize[1]>=vidSize[2]?768:1344;
     if(vidSize[0]==="Square"){w=1024;h=1024}
     getImg=aiImage(vidPromptSent(prompt),w,h,seed,!PERSON_RE.test(prompt),function(left){
       vidWaiting("Free AI line is busy (1 picture every 45 seconds).<br>Queued — painting in <b>"+left+"s</b>…");
@@ -626,7 +646,7 @@ $("slideBtn").onclick=function(){
   vidBusy=true;showErr("vidErr","");
   var btn=$("slideBtn");btn.disabled=true;btn.textContent="🎞️ Working…";
   var started=Date.now(),images=[];
-  var w=vidSize[1]>=vidSize[2]?1024:768,h=vidSize[1]>=vidSize[2]?768:1024;
+  var w=vidSize[1]>=vidSize[2]?1024:768,h=vidSize[1]>=vidSize[2]?768:1344;
   if(vidSize[0]==="Square"){w=1024;h=1024}
   function next(i){
     if(i>=prompts.length){
@@ -705,9 +725,9 @@ $("faceBtn").onclick=function(){
   var started=Date.now(),seed=Math.floor(Math.random()*999999);
   function status(m){$("faceStatus").textContent=m}
   $("faceStage").innerHTML='<div><div class="spin"></div>Step 1 of 2: painting the scene…</div>';
-  status("Step 1 of 2: painting the scene with a person in it…");
-  aiImage("one person "+scene+", face clearly visible looking at the camera, photorealistic, sharp detail",
-    768,1024,seed,false,function(left){status("Free AI line busy — queued, painting in "+left+"s…")})
+  status("Step 1 of 2: painting the scene ("+framing[0]+") with a person in it…"+(framing[1]==="full"?" Full-body faces are smaller — swap may be less detailed.":""));
+  aiImage("one person "+scene+", "+framingSuffix()+", face clearly visible looking at the camera, face large enough to recognize clearly, not tiny, not turned away, photorealistic, sharp detail",
+    768,1344,seed,false,function(left){status("Free AI line busy — queued, painting in "+left+"s…")})
   .then(function(res){return blobToDataUrl(res.blob)})
   .then(function(sceneData){
     status("Step 2 of 2: putting the face in the picture… (can take ~30 seconds)");
