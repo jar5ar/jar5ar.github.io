@@ -95,7 +95,7 @@ const SAMPLE=[
 ["restaurants","No-show reservations on Friday night, empty tables",5],
 ["restaurants","Inventory counts by hand, out of stock on weekends",15],
 ["restaurants","Delivery app fees expensive, billing is a black box",28]
-].map(x=>({topic:x[0],text:x[1],sample:true,ts:Date.now()-x[2]*864e5,source:"sample",engagement:0}));
+].map(x=>({topic:x[0],text:x[1],sample:true,ts:Date.UTC(2025,5,1)-x[2]*864e5,source:"sample",engagement:0})); // FIXED illustrative dates (anchored 2025-06-01), never relative to today — sample timing is not evidence
 let data=[];try{data=JSON.parse(localStorage.getItem("of_data")||"[]")}catch(e){data=[]}
 let searches=[];try{searches=JSON.parse(localStorage.getItem("of_searches")||"[]")}catch(e){searches=[]}
 let repoSignal={};try{repoSignal=JSON.parse(localStorage.getItem("of_repos")||"{}")}catch(e){repoSignal={}}
@@ -130,13 +130,44 @@ if(!Array.isArray(searchRuns))searchRuns=[];
 // status:"not_requested" — merging it must NEVER overwrite a previously
 // recorded status for that source (e.g. a GitHub-only recovery must not
 // erase an earlier Hacker News success, and vice versa).
-function mergeSourceStatus(prev,next){const merged={...(prev||{})};
- Object.entries(next||{}).forEach(([k,v])=>{if(v&&v.status==="not_requested"&&merged[k])return;merged[k]=v});
+function mergeSourceStatus(prev,next,requested){const merged={...(prev||{})};
+ // Merge ONLY requested sources. A not_requested source is never merged,
+ // so it can never overwrite a previously recorded success/failure.
+ const keys=requested&&requested.length?requested:Object.keys(next||{}).filter(k=>next[k]&&next[k].status!=="not_requested");
+ keys.forEach(k=>{const v=(next||{})[k];if(v&&v.status!=="not_requested")merged[k]=v});
  return merged}
+// A run is COMPLETE only when BOTH sources have a confirmed success on
+// record for that run — one success + one missing/failed/not_requested
+// is partial, never complete.
+const runComplete=ss=>!!(ss&&ss.hn&&ss.hn.ok&&ss.gh&&ss.gh.ok);
 function recordRun(run){const i=searchRuns.findIndex(r=>r.runId===run.runId);
- Object.keys(run).forEach(k=>{if(run[k]===undefined)delete run[k]});if(i>=0)searchRuns[i]={...searchRuns[i],...run,sourceStatus:mergeSourceStatus(searchRuns[i].sourceStatus,run.sourceStatus)};
- else searchRuns.push(run);
+ Object.keys(run).forEach(k=>{if(run[k]===undefined)delete run[k]});
+ if(i>=0){const mergedStatus=mergeSourceStatus(searchRuns[i].sourceStatus,run.sourceStatus,run.requestedSources);
+  searchRuns[i]={...searchRuns[i],...run,sourceStatus:mergedStatus,complete:runComplete(mergedStatus),completion:runComplete(mergedStatus)?"complete":"partial"}}
+ else{if(run.sourceStatus)run.sourceStatus=mergeSourceStatus(null,run.sourceStatus,run.requestedSources);
+  run.complete=runComplete(run.sourceStatus);run.completion=run.complete?"complete":"partial";searchRuns.push(run)}
  searchRuns=searchRuns.slice(-100)}
+// Coverage is keyed topic -> runId -> source -> window and REPLACED per
+// source/window on retry, never accumulated — recovering/retrying the
+// same run+source+window cannot double-count matches or sampled items.
+function recordCoverage(topic,runId,coverage,at){
+ if(!topic||!runId||!coverage)return;
+ let entry=coverageSignal[topic];
+ if(!entry||typeof entry!=="object"||!entry.runs)entry={runs:{}};
+ const run=entry.runs[runId]||{runId,topic,sources:{}};
+ Object.entries(coverage).forEach(([src,cov])=>{
+  const prevSrc=run.sources[src]||{windows:{}};
+  const windows={...(prevSrc.windows||{})};
+  Object.entries(cov.windows||{}).forEach(([w,vals])=>{windows[w]={totalMatches:vals.totalMatches||0,sampled:vals.sampled||0}});
+  run.sources[src]={status:cov.status,windows,
+   totalMatches:Object.values(windows).reduce((a,v)=>a+v.totalMatches,0),
+   sampled:Object.values(windows).reduce((a,v)=>a+v.sampled,0)}});
+ run.totalMatches=Object.values(run.sources).reduce((a,v)=>a+v.totalMatches,0);
+ run.sampled=Object.values(run.sources).reduce((a,v)=>a+v.sampled,0);
+ run.at=at||Date.now();
+ entry.runs[runId]=run;entry.latestRunId=runId;
+ entry.totalMatches=run.totalMatches;entry.sampled=run.sampled;entry.at=run.at;
+ coverageSignal[topic]=entry}
 // Server-ready limit structure: point LIMIT_API at a backend endpoint later;
 // until then enforcement is browser-only and labelled as such (bypassable).
 const LIMIT_API=null; // e.g. "/api/search-allowance" — server must verify before charging
@@ -289,8 +320,26 @@ function score(name,items,topic,filteredItems){
  const competition=coverageLevel==="unknown"?Math.max(rawCompetition,50):Math.round(rawCompetition*competitionCoverage+50*(1-competitionCoverage));
  const uncertaintyPenalty=coverageLevel==="unknown"?8:Math.round((1-competitionCoverage)*6);
  const compNote="candidate competitors named in complaints (UNVERIFIED, stoplist+proper-name validated, not a company database): "+(competitors.length?competitors.join(", "):"none passed validation")+" · competitor evidence strength: "+coverageLevel+" ("+Math.round(competitionCoverage*100)+"%) — evidence strength = complaint-language signal strength, NOT proportion of commercial competitors discovered · raw competition "+rawCompetition+" → effective "+competition+" (unknown competitor evidence pulled to neutral, penalised "+uncertaintyPenalty+"pts, never rewarded as empty market) · paid-pricing language "+Math.round(paidPricing*100)+"% · incumbent language "+Math.round(incumbent*100)+"% · tool mentions "+Math.round(toolMentions*100)+"% · price-of-current-tool "+Math.round(pricePain*100)+"%"+(typeof repos==="number"?" · GitHub repos "+repos+" (WEAK, capped 5pts — repos ≠ commercial competitors)":" · no repo signal")+" — heuristic only; verify actual paid competitors, pricing and reviews";
- const monetization=Math.min(100,Math.round(20+45*(moneyComplaints/n)+18*Math.log2(1+moneyComplaints)));
+ // Money signals are SEPARATE categories, counted as distinct complaints:
+ //  1 financial consequences (pain costs money) — context only
+ //  2 existing software expenditure (already pays for a tool) — context only
+ //  3 active purchase intent (looking/switching/ready to buy) — drives score
+ //  4 verified willingness to pay (explicit "we pay $X / already paid /
+ //    deposit paid" in the complaint text) — drives score
+ // Only 3 and 4 meaningfully influence monetization; 1 and 2 together can
+ // add at most 5 points, so money-flavoured complaints alone cannot
+ // manufacture a monetization score.
+ const moneySignals={
+  financialConsequences:countWith(/\b(unpaid|paid late|late payments?|chasing payments?|cash ?flow|lost revenue|losing money|lost sales|chargebacks?|refunds?|owed|in debt|collections|empty tables?|lose the (whole )?slot|lost customers?|revenue (loss|hit))\b/),
+  existingSoftwareExpenditure:items.filter(i=>SOFTWARE_PRICING_RE.test(i.text)||/\b((software|app|tool|platform|subscription) (is )?(expensive|overpriced)|raised prices|price hike|subscription fee|pay(ing)? for (our |the |a )?(software|app|tool|platform|subscription)|current (software|app|tool|provider))\b/i.test(i.text)).length,
+  activePurchaseIntent:countWith(/\b(looking for (a|an|the)? ?(better|alternative|new|replacement)|alternative to|switching from|switched from|ready to (buy|pay|switch)|willing to pay|would pay|happy to pay|budget (for|of)|shopping for|evaluating|need a better|want a better|recommend (a|an|any)|searching for a (tool|app|software|solution))\b/),
+  verifiedWillingnessToPay:items.filter(i=>/\b((we|i) (already )?(pay|paid|are paying|am paying) \$|already paying|paid \$[\d,]+|deposit (was )?paid|prepaid|put down a deposit|signed up and paid|paying \$[\d,]+ ?(\/|per )?(month|mo|year))\b/i.test(i.text)).length};
+ const intentShare=moneySignals.activePurchaseIntent/n,verifiedShare=moneySignals.verifiedWillingnessToPay/n;
+ const contextPts=Math.min(5,5*(moneySignals.financialConsequences/n)+5*(moneySignals.existingSoftwareExpenditure/n));
+ const monetization=Math.min(100,Math.round(15+35*intentShare+30*verifiedShare
+  +8*Math.log2(1+moneySignals.activePurchaseIntent)+8*Math.log2(1+moneySignals.verifiedWillingnessToPay)+contextPts));
  const dated=items.filter(i=>typeof i.ts==="number"&&i.ts>0);
+ const isSampleEarly=items.some(i=>i.sample);
  let trend,trendNote;
  // Equal windows only: last 6 months vs the prior 6 months. Older/future
  // items are excluded from the trend (not lumped into an unlimited past).
@@ -311,16 +360,23 @@ function score(name,items,topic,filteredItems){
  const sampledRecent=recent+recentF,sampledPrior=prior+priorF;
  const filterNote="kept vs filtered — last 6mo: "+recent+" kept / "+recentF+" filtered ("+Math.round(recentRate*100)+"% filtered); prior 6mo: "+prior+" kept / "+priorF+" filtered ("+Math.round(priorRate*100)+"% filtered)";
  const biasNote=items.some(i=>i.source==="live")?" ⚠ API caps/sorting can still bias this: live search samples the newest results per 6-month window (HN/GitHub limits), it is not a census of all complaints":"";
- if(sampledRecent>=4&&sampledPrior>=4&&Math.abs(recentRate-priorRate)>0.35){
+ if(isSampleEarly){
+  // Sample dates are FIXED illustrative dates — trend is disabled for
+  // sample data, never computed from them.
+  trend="? Trend unknown — disabled for sample data";
+  trendNote="trend disabled for sample data: sample complaint dates are fixed illustrative dates, not real-world timing, so no trend claim is made";
+ }else if(sampledRecent>=4&&sampledPrior>=4&&Math.abs(recentRate-priorRate)>0.35){
   trend="? Trend unknown";
   trendNote="filter rates differ wildly between windows, so kept counts are not comparable — "+filterNote+biasNote;
  }else if(recent+prior<6||prior<2){trend="? Trend unknown";trendNote="need 6+ dated complaints across the last 12 months (2+ in prior 6mo) — have "+recent+" recent / "+prior+" prior"+(excluded?", "+excluded+" outside 12mo excluded":"")+"; "+filterNote+biasNote}
  else{trend=recent>prior*1.3?"▲ Rising":recent<prior*0.7?"▼ Cooling":"● Steady";
   trendNote=recent+" in last 6 months vs "+prior+" in prior 6 months (equal windows, real dates)"+(excluded?"; "+excluded+" older excluded":"")+"; "+filterNote+biasNote}
  const cov=topic?coverageSignal[topic]:null;
- const coverageNote=" Sample/coverage: sampled "+sampledRecent+" item(s) last 6mo, "+sampledPrior+" prior 6mo (caps 100 HN + 50 GitHub per window)"+(cov&&cov.totalMatches?" of ~"+cov.totalMatches+" total API matches in 12mo (~"+Math.min(100,Math.round(100*(sampledRecent+sampledPrior)/Math.max(1,cov.totalMatches)))+"% sampled)":"; total market evidence strength unknown")+". Similar filter rates do NOT establish comparable market coverage — sources, caps and sorting differ by window.";
+ const covRun=cov&&cov.runs&&cov.latestRunId?cov.runs[cov.latestRunId]:null;
+ const covDetail=covRun?Object.entries(covRun.sources).map(([src,v])=>src+" recent "+((v.windows.recent||{}).sampled||0)+"/"+((v.windows.recent||{}).totalMatches||0)+", prior "+((v.windows.prior||{}).sampled||0)+"/"+((v.windows.prior||{}).totalMatches||0)+" sampled/matches").join("; "):"";
+ const coverageNote=" Sample/coverage: sampled "+sampledRecent+" item(s) last 6mo, "+sampledPrior+" prior 6mo (caps 100 HN + 50 GitHub per window)"+(cov&&cov.totalMatches?" of ~"+cov.totalMatches+" total API matches in 12mo for the latest run (~"+Math.min(100,Math.round(100*(sampledRecent+sampledPrior)/Math.max(1,cov.totalMatches)))+"% sampled; by source/window: "+covDetail+")":"; total market evidence strength unknown")+". Similar filter rates do NOT establish comparable market coverage — sources, caps and sorting differ by window.";
  const trendConfidence=trend.includes("?")?"Unknown":(sampledRecent>=20&&sampledPrior>=20&&Math.abs(recentRate-priorRate)<=0.15?"Medium":"Low");
- trendNote+=" Trend confidence: "+trendConfidence+"."+coverageNote;
+ if(!isSampleEarly)trendNote+=" Trend confidence: "+trendConfidence+"."+coverageNote;
  const total=Math.max(0,Math.round(demand*.45+(100-competition)*.25+monetization*.30)-uncertaintyPenalty);
  // Confidence + evidence + limitations + why-pay, per opportunity.
  const isSample=items.some(i=>i.sample);
@@ -338,20 +394,23 @@ function score(name,items,topic,filteredItems){
  if(coverageLevel==="unknown"){confPts=Math.min(confPts,2);confWhy.push("competitor evidence strength unknown — confidence capped; absence of discovered competitors is uncertainty, not opportunity")}
  else if(competitionCoverage<0.55){confPts=Math.max(0,confPts-1);confWhy.push("competitor evidence strength only "+Math.round(competitionCoverage*100)+"% (unverified names; evidence strength is signal strength from complaint language, NOT the proportion of commercial competitors discovered)")}
  const confidence=isSample?"Low (sample data)":confPts>=6?"High":confPts>=3?"Medium":"Low";
- const evidence=items.length+" unique complaint(s), "+uniqueAuthors+" unique author(s)"+(unknownAuthor?", "+unknownAuthor+" author-unknown":"")+", sources: "+independentSources.join(", ")+"; pain language in "+painComplaints+"/"+items.length+", money language in "+moneyComplaints+"/"+items.length+"; engagement "+engagement+" (capped per complaint); trend: "+trend+" ("+trendNote+")";
+ const evidence=items.length+" unique complaint(s), "+uniqueAuthors+" unique author(s)"+(unknownAuthor?", "+unknownAuthor+" author-unknown":"")+", sources: "+independentSources.join(", ")+"; pain language in "+painComplaints+"/"+items.length+", money language in "+moneyComplaints+"/"+items.length+" (financial consequences "+moneySignals.financialConsequences+", existing software expenditure "+moneySignals.existingSoftwareExpenditure+", active purchase intent "+moneySignals.activePurchaseIntent+", verified willingness to pay "+moneySignals.verifiedWillingnessToPay+"); engagement "+engagement+" (capped per complaint); trend: "+trend+" ("+trendNote+")";
  const limitations=[];
  if(isSample)limitations.push("SAMPLE dataset — illustrative only, not real demand evidence");
  limitations.push("heuristic keyword scoring, not verified market size or willingness to pay");
  if(items.some(i=>i.source==="live"))limitations.push("HN/GitHub skew developer/startup; Reddit/reviews not reachable free from the browser; API caps mean this is a sample, not a census");
  if(uniqueAuthors>0&&uniqueAuthors<3)limitations.push("few unique authors — could be a loud minority, verify with interviews");
  if(unknownAuthor)limitations.push(unknownAuthor+" complaint(s) have no author data, so independence cannot be verified for them");
- if(trend.includes("?"))limitations.push("trend unknown — do not claim growth");
+ if(trend.includes("?"))limitations.push(isSample?"trend disabled for sample data — fixed illustrative dates, no trend claim":"trend unknown — do not claim growth");
+ if(!moneySignals.activePurchaseIntent&&!moneySignals.verifiedWillingnessToPay)limitations.push("no active purchase intent or verified willingness to pay — monetization is unproven; financial consequences/existing expenditure are context only");
  if(coverageLevel==="unknown")limitations.push("competitor evidence strength UNKNOWN: no validated competitor name discovered, so low competition is unproven — total penalised "+uncertaintyPenalty+"pts and confidence capped rather than rewarding an apparently empty market");
  else limitations.push("competitor names are unverified mentions (evidence strength "+Math.round(competitionCoverage*100)+"%), not researched commercial competitors with checked pricing/reviews");
- const whyPay=moneyComplaints
-  ?moneyComplaints+" of "+items.length+" complaints mention money directly ("+Math.round(100*moneyComplaints/n)+"%)"+(pricePain>0?", and "+Math.round(pricePain*100)+"% complain about the price of a current tool — they already pay for something in this space":"")+(incumbent>0?"; "+Math.round(incumbent*100)+"% mention a tool they currently use, so a budget line may exist":"")+(namedComplaints&&pricePain&&!linkedPriceComplaints?". Note: price complaints and named competitors occur in DIFFERENT complaints, so price pain cannot be attributed to any named competitor":"")+(linkedPriceComplaints?". In "+linkedPriceComplaints+" complaint(s) the SAME complaint names a competitor and complains about price — even same-sentence co-occurrence does NOT establish the price complaint is about that product; the gap stays a hypothesis":"")+". That is willingness-to-pay evidence, not proof — confirm with a priced offer."
-  :"No direct money language in these complaints — willingness to pay is unproven here. Validate price before building: interview 5 complainers and test a priced landing page.";
- return{demand,competition,rawCompetition,competitionCoverage,coverageLevel,uncertaintyPenalty,namedComplaints,linkedPriceComplaints,pricePainComplaints:items.filter(i=>pricePainRe.test(i.text)).length,compNote,competitors,trendConfidence,monetization,trend,trendNote,total,engagement,recent,prior,recentF,priorF,
+ const whyPay=(moneySignals.verifiedWillingnessToPay||moneySignals.activePurchaseIntent)
+  ?(moneySignals.verifiedWillingnessToPay?moneySignals.verifiedWillingnessToPay+" complaint(s) show verified willingness to pay (explicit paid / we-pay-$X statements in the text). ":"")
+   +(moneySignals.activePurchaseIntent?moneySignals.activePurchaseIntent+" complaint(s) show active purchase intent (looking for an alternative / switching / ready or willing to pay). ":"")
+   +"Financial consequences ("+moneySignals.financialConsequences+") and existing software expenditure ("+moneySignals.existingSoftwareExpenditure+") are context only and barely move the monetization score. Still confirm with a priced offer/deposit before building."
+  :"No active purchase intent and no verified willingness to pay in these complaints — willingness to pay is unproven here, even though "+moneyComplaints+" mention money (financial consequences "+moneySignals.financialConsequences+", existing software expenditure "+moneySignals.existingSoftwareExpenditure+"; those are context, not purchase evidence). Validate price before building: interview 5 complainers and test a priced landing page.";
+ return{demand,competition,rawCompetition,competitionCoverage,coverageLevel,uncertaintyPenalty,moneySignals,namedComplaints,linkedPriceComplaints,pricePainComplaints:items.filter(i=>pricePainRe.test(i.text)).length,compNote,competitors,trendConfidence,monetization,trend,trendNote,total,engagement,recent,prior,recentF,priorF,
   uniqueAuthors,unknownAuthor,independentSources,effectiveVoices:Math.round(effectiveVoices*10)/10,
   confidence,confidenceWhy:confWhy.join("; "),evidence,limitations,whyPay};
 }
@@ -561,7 +620,7 @@ function render(topic){
  const scoped=scopeMode==="current"?currentItems:topicScoped;
  const fmtRun=ts=>ts?new Date(ts).toISOString().slice(0,16).replace("T"," ")+" UTC":"no timestamped run yet";
  if($("scopeSel"))$("scopeSel").value=scopeMode;
- if($("runInfo"))$("runInfo").innerHTML="<b>Evidence scope: "+(scopeMode==="current"?"current run only":"all evidence")+".</b> Latest search run: "+esc(fmtRun(latestRunAt))+" ("+currentItems.length+" item(s)); historical/legacy: "+historicalItems.length+" item(s)"+(scopeMode==="current"?" — excluded from this analysis.":" — included; switch to current-run-only for latest search only.")+(latestRun&&latestRun.itemCount===0?" <b>Latest run returned zero complaints</b> — current-run scope is correctly empty, not the previous run.":"")+" Repeated searches accumulate, so historical complaints can influence all-evidence scores.";
+ if($("runInfo"))$("runInfo").innerHTML="<b>Evidence scope: "+(scopeMode==="current"?"current run only":"all evidence")+".</b> Latest search run: "+esc(fmtRun(latestRunAt))+" ("+currentItems.length+" item(s)); historical/legacy: "+historicalItems.length+" item(s)"+(scopeMode==="current"?" — excluded from this analysis.":" — included; switch to current-run-only for latest search only.")+(latestRun&&latestRun.dataset==="live"?(latestRun.complete?" Run status: <b>complete</b> (both sources confirmed success).":" Run status: <b>partial — NOT complete</b> (a run is complete only when both Hacker News and GitHub have confirmed success)."):"")+(latestRun&&latestRun.itemCount===0?" <b>Latest run returned zero complaints</b> — current-run scope is correctly empty, not the previous run.":"")+" Repeated searches accumulate, so historical complaints can influence all-evidence scores.";
  const checked=scoped.map(d=>({d,c:complaintCheck(d)}));
  const keptRaw=checked.filter(x=>x.c.ok&&!x.d.filtered).map(x=>x.d);
  const filteredItems=checked.filter(x=>!(x.c.ok&&!x.d.filtered)).map(x=>x.d);
@@ -599,6 +658,8 @@ function render(topic){
   +"- Competitor names: generic phrases stoplisted, proper-name pattern required; surviving names are UNVERIFIED mentions, not checked against domains/product database.\n"
   +"- Product gaps are HYPOTHESES, never established: even when one complaint names a product and complains about price in the same sentence, that does not establish the complaint is about that product.\n"
   +"- Competitor evidence strength is signal strength from complaint language, NOT the proportion of commercial competitors discovered. Unknown competitor evidence increases uncertainty: competition pulled to neutral, total penalised, confidence capped — empty market never rewarded.\n"
+  +"- Money signals are separated: financial consequences and existing software expenditure are context only; only active purchase intent and verified willingness to pay (explicit paid/we-pay-$X statements) meaningfully influence monetization.\n"
+  +"- Sample data uses fixed illustrative dates and trend is disabled for sample data. A live run is complete only when both Hacker News and GitHub have confirmed success; coverage is recorded per source/window/run with replace-on-retry (no double-counting).\n"
   +"- Search runs timestamped; current vs historical distinguished; scope used: "+scopeMode+".\n"
   +"- Free limit is browser-only, NOT commercially enforceable; no subscription sold/entitled. Auth, server quotas, rate limiting, payment-entitlement checks required before subscriptions.\n\n"
   +"## Top 3 opportunities at a glance\n\n"
@@ -616,6 +677,7 @@ function render(topic){
    +"- Trend: "+g.trend+" — "+g.trendNote+"\n"
    +"- Confidence: "+g.confidence+" ("+g.confidenceWhy+")\n"
    +"- Evidence: "+g.evidence+"\n"
+   +"- Money signals (distinct complaints): financial consequences "+g.moneySignals.financialConsequences+" · existing software expenditure "+g.moneySignals.existingSoftwareExpenditure+" · active purchase intent "+g.moneySignals.activePurchaseIntent+" · verified willingness to pay "+g.moneySignals.verifiedWillingnessToPay+". Only active intent + verified willingness meaningfully influence monetization; the first two are context (max +5pts combined).\n"
    +"- Why they might pay: "+g.whyPay+"\n"
    +"- Limitations: "+g.limitations.join("; ")+".\n"
    +"- Idea: **"+id.title+"**. "+id.pitch+"\n"
@@ -648,54 +710,70 @@ function render(topic){
 $("chips").addEventListener("click",e=>{const b=e.target.closest("[data-topic]");if(!b)return;$("q").value=b.dataset.topic;doSearch()});
 function monthKey(){return new Date().toISOString().slice(0,7)}
 function searchesThisMonth(){return new Set(searches.filter(s=>s.startsWith(monthKey())).map(s=>s.split("|")[1])).size}
-async function fetchLive(topic,only){
- const out=[];const notes=[];let hnOk=false,ghOk=false;const sourceStatus={hn:{ok:false,status:"not_requested"},gh:{ok:false,status:"not_requested"}}; // a source only leaves not_requested when actually requested below
- let totalMatches=0;
+async function fetchLive(topic,only,opts){
+ opts=opts||{};const signal=opts.signal||null;
+ const requestedSources=only&&only.length?only.slice():["hn","gh"];
+ const out=[];const notes=[];let hnOk=false,ghOk=false;
+ const sourceStatus={hn:{ok:false,status:"not_requested"},gh:{ok:false,status:"not_requested"}}; // a source only leaves not_requested when actually requested below
+ // Coverage per source per window for THIS fetch only; the caller records
+ // it keyed by runId with replace-per-source/window semantics.
+ const coverage={};
+ const aborted=()=>signal&&signal.aborted;
+ const throwIfAborted=e=>{if(aborted()||(e&&e.name==="AbortError"))throw e&&e.name==="AbortError"?e:Object.assign(new Error("aborted"),{name:"AbortError"})};
  // Trend-bias mitigation: query each 6-month window separately, newest
  // first (date-sorted), so API relevance ranking / result caps don't flood
  // the recent window and starve the prior one. Still a sample, not a census.
  const W=180*864e5,now=Date.now();
- const windows=[{label:"last 6mo",from:now-W,to:now},{label:"prior 6mo",from:now-2*W,to:now-W}];
+ const windows=[{key:"recent",label:"last 6mo",from:now-W,to:now},{key:"prior",label:"prior 6mo",from:now-2*W,to:now-W}];
  const ymd=ts=>new Date(ts).toISOString().slice(0,10);
- if(!only||only.includes("hn"))try{
-  let total=0,pulled=0;const seenHN=new Set();
+ if(requestedSources.includes("hn"))try{
+  let total=0,pulled=0;const seenHN=new Set();coverage.hn={status:"failed",windows:{}};
   for(const w of windows){
    const u="https://hn.algolia.com/api/v1/search_by_date?query="+encodeURIComponent(topic)+"&tags=comment&hitsPerPage=100&numericFilters="+encodeURIComponent("created_at_i>"+Math.floor(w.from/1000)+",created_at_i<="+Math.floor(w.to/1000));
-   const r=await fetch(u);if(!r.ok)throw new Error("HN "+r.status);
-   const j=await r.json();hnOk=true;total+=j.nbHits||0;
+   const r=await fetch(u,{signal});if(!r.ok)throw new Error("HN "+r.status);
+   const j=await r.json();let wPulled=0;
    (j.hits||[]).forEach(h=>{if(seenHN.has(h.objectID))return;seenHN.add(h.objectID);
-    const text=stripHtml(h.comment_text||h.title||"");if(text.length<30)return;pulled++;
+    const text=stripHtml(h.comment_text||h.title||"");if(text.length<30)return;pulled++;wPulled++;
     out.push({topic,text:text.slice(0,600),sample:false,ts:h.created_at_i?h.created_at_i*1000:null,source:"live",sourceKind:"hackernews",sourceName:"Hacker News",author:h.author||null,engagement:h.points||0,url:"https://news.ycombinator.com/item?id="+h.objectID})});
+   total+=j.nbHits||0;coverage.hn.windows[w.key]={totalMatches:j.nbHits||0,sampled:wPulled};
   }
-  totalMatches+=total;sourceStatus.hn={ok:true,status:"ok",total,pulled};notes.push("Hacker News ✓ succeeded (date-sorted, per 6-month window): "+total+" total matches in 12mo, "+pulled+" usable comments pulled");
- }catch(e){sourceStatus.hn={ok:false,status:"failed",error:e.message};notes.push("Hacker News ✗ FAILED ("+e.message+") — no results faked")}else notes.push("Hacker News — not requested in this recovery; its previously recorded status for this run is preserved")
- if(!only||only.includes("gh"))try{
-  let total=0,pulled=0;const seenGH=new Set();
+  hnOk=true;coverage.hn.status="ok"; // confirmed success = BOTH windows returned
+  sourceStatus.hn={ok:true,status:"ok",total,pulled};notes.push("Hacker News ✓ succeeded (date-sorted, per 6-month window): "+total+" total matches in 12mo, "+pulled+" usable comments pulled");
+ }catch(e){throwIfAborted(e);sourceStatus.hn={ok:false,status:"failed",error:e.message};if(coverage.hn)coverage.hn.status="failed";notes.push("Hacker News ✗ FAILED ("+e.message+") — no results faked")}
+ else notes.push("Hacker News — not requested in this recovery; its previously recorded status for this run is preserved");
+ if(requestedSources.includes("gh"))try{
+  let total=0,pulled=0;const seenGH=new Set();coverage.gh={status:"failed",windows:{}};
   for(const w of windows){
    // is:issue excludes pull requests — PRs are not complaint evidence.
    const q=topic+" is:issue created:"+ymd(w.from)+".."+ymd(w.to);
    const u="https://api.github.com/search/issues?q="+encodeURIComponent(q)+"&sort=created&order=desc&per_page=50";
-   const r=await fetch(u,{headers:{"Accept":"application/vnd.github+json"}});if(!r.ok)throw new Error("GitHub "+r.status);
-   const j=await r.json();ghOk=true;total+=j.total_count||0;
+   const r=await fetch(u,{headers:{"Accept":"application/vnd.github+json"},signal});if(!r.ok)throw new Error("GitHub "+r.status);
+   const j=await r.json();let wPulled=0;
    (j.items||[]).forEach(it=>{if(it.pull_request||seenGH.has(it.html_url))return;seenGH.add(it.html_url);
-    const text=((it.title||"")+". "+stripHtml(it.body||"")).trim();if(text.length<30)return;pulled++;
+    const text=((it.title||"")+". "+stripHtml(it.body||"")).trim();if(text.length<30)return;pulled++;wPulled++;
     out.push({topic,text:text.slice(0,600),sample:false,ts:it.created_at?Date.parse(it.created_at):null,source:"live",sourceKind:"github",sourceName:"GitHub issue",author:(it.user&&it.user.login)||null,engagement:it.comments||0,url:it.html_url})});
+   total+=j.total_count||0;coverage.gh.windows[w.key]={totalMatches:j.total_count||0,sampled:wPulled};
   }
-  totalMatches+=total;sourceStatus.gh={ok:true,status:"ok",total,pulled};notes.push("GitHub ✓ succeeded — issues only (is:issue, PRs excluded, per 6-month window): "+total+" total matches in 12mo, "+pulled+" pulled");
- }catch(e){sourceStatus.gh={ok:false,status:"failed",error:e.message};notes.push("GitHub ✗ FAILED ("+e.message+") — no results faked")}else notes.push("GitHub — not requested in this recovery; its previously recorded status for this run is preserved")
- try{
-  const r=await fetch("https://api.github.com/search/repositories?q="+encodeURIComponent(topic)+"&per_page=1",{headers:{"Accept":"application/vnd.github+json"}});
+  ghOk=true;coverage.gh.status="ok"; // confirmed success = BOTH windows returned
+  sourceStatus.gh={ok:true,status:"ok",total,pulled};notes.push("GitHub ✓ succeeded — issues only (is:issue, PRs excluded, per 6-month window): "+total+" total matches in 12mo, "+pulled+" pulled");
+ }catch(e){throwIfAborted(e);sourceStatus.gh={ok:false,status:"failed",error:e.message};if(coverage.gh)coverage.gh.status="failed";notes.push("GitHub ✗ FAILED ("+e.message+") — no results faked")}
+ else notes.push("GitHub — not requested in this recovery; its previously recorded status for this run is preserved");
+ if(requestedSources.includes("gh"))try{
+  const r=await fetch("https://api.github.com/search/repositories?q="+encodeURIComponent(topic)+"&per_page=1",{headers:{"Accept":"application/vnd.github+json"},signal});
   if(r.ok){const j=await r.json();repoSignal[topic]=j.total_count||0;notes.push("Competition signal: "+(j.total_count||0)+" public GitHub repos match \u201c"+topic+"\u201d (WEAK proxy only — repos are not commercial competitors)")}
- }catch(e){}
+ }catch(e){throwIfAborted(e)}
  notes.push("Trend note: up to 100 HN + 50 GitHub results sampled per 6-month window; API caps/sorting can still bias counts — newest sampled per window, not a census. Filtered-out items are kept (flagged, never scored) so kept-vs-filtered per window is visible");
- if(!only)coverageSignal[topic]={totalMatches,sampled:out.length,at:Date.now()};else if(coverageSignal[topic]){coverageSignal[topic].totalMatches=(coverageSignal[topic].totalMatches||0)+totalMatches;coverageSignal[topic].sampled=(coverageSignal[topic].sampled||0)+out.length}
- return{out,notes,sourceStatus,sourcesOk:(hnOk?1:0)+(ghOk?1:0)};
+ return{out,notes,sourceStatus,coverage,requestedSources,sourcesOk:(hnOk?1:0)+(ghOk?1:0)};
 }
 let searching=false;const lastQueryAt={};
-async function checkSearchAllowance(topic){
+// Clear-race guard: every Clear bumps the generation and aborts the active
+// request. A search that started before a Clear can never write its
+// results back afterwards, even if a fetch resolves despite the abort.
+let dataGeneration=0;let activeAbort=null;
+async function checkSearchAllowance(topic,signal){
  // Server-ready: when LIMIT_API exists, the server decides. Browser-only
  // fallback below is a demo guardrail and is bypassable — never charge on it.
- if(LIMIT_API){try{const r=await fetch(LIMIT_API+"?topic="+encodeURIComponent(topic));if(r.ok)return await r.json()}catch(e){}}
+ if(LIMIT_API){try{const r=await fetch(LIMIT_API+"?topic="+encodeURIComponent(topic),{signal});if(r.ok)return await r.json()}catch(e){if(signal&&signal.aborted)throw e}}
  const used=searchesThisMonth();
  const already=searches.includes(monthKey()+"|"+topic);
  return{allowed:already||used<FREE_SEARCH_LIMIT,used,limit:FREE_SEARCH_LIMIT,source:"browser-demo",alreadyCounted:already};
@@ -705,6 +783,10 @@ async function doSearch(recoverOnly,recoveryEntry){
  // Set the guard SYNCHRONOUSLY, before any await — otherwise rapid clicks
  // during the allowance check can each slip past and fire duplicate searches.
  searching=true;$("searchBtn").disabled=true;$("searchBtn").textContent="Searching…";
+ const generation=dataGeneration;
+ const controller=(typeof AbortController!=="undefined")?new AbortController():null;
+ if(controller)activeAbort=controller;
+ const stale=()=>generation!==dataGeneration||(controller&&controller.signal.aborted);
  try{
   const topic=$("q").value.trim().toLowerCase();
   if(!topic){$("searchInfo").textContent="Type a topic first.";return}
@@ -713,7 +795,8 @@ async function doSearch(recoverOnly,recoveryEntry){
    viewMode="live";localStorage.setItem("of_mode",viewMode);
    $("searchInfo").textContent="Duplicate search prevented — showing cached live results for \u201c"+topic+"\u201d (searched moments ago, no extra free search used).";
    render(topic);return}
-  const allow=recoverOnly?{allowed:true,alreadyCounted:true}:await checkSearchAllowance(topic); // recovery retry never consumes another free search
+  const allow=recoverOnly?{allowed:true,alreadyCounted:true}:await checkSearchAllowance(topic,controller?controller.signal:null); // recovery retry never consumes another free search
+  if(stale())return; // cleared while checking allowance — write nothing
   if(!allow.allowed){
    $("searchInfo").innerHTML="<b>Free limit reached: "+allow.limit+" of "+allow.limit+" searches used this month</b> (browser-only demo limit, NOT commercially enforceable — clearing/modifying local storage bypasses it; no subscription is sold today). Planned Pro ($29/mo) requires auth, server quotas, rate limiting and payment-entitlement checks before launch. Saved data still analyzes free.";
    render(topic);return}
@@ -729,7 +812,8 @@ async function doSearch(recoverOnly,recoveryEntry){
   const runAt=(recoverOnly&&prevRecovery&&prevRecovery.runAt)?prevRecovery.runAt:Date.now();
   const attemptAt=Date.now();
   const runId=(recoverOnly&&prevRecovery&&prevRecovery.runId)?prevRecovery.runId:topic+"@"+runAt;
-  const {out,notes,sourcesOk,sourceStatus}=await fetchLive(topic,recoverOnly||null);
+  const {out,notes,sourcesOk,sourceStatus,coverage,requestedSources}=await fetchLive(topic,recoverOnly||null,{signal:controller?controller.signal:null});
+  if(stale())return; // cleared while searching — discard results entirely, no writes of any kind
   out.forEach(it=>{it.runId=runId;it.runIds=[runId];it.firstRunId=runId;it.lastRunId=runId;it.runAt=runAt;it.firstSeenAt=attemptAt;it.lastSeenAt=attemptAt});
   const counted=!recoverOnly&&sourcesOk>=1;
   if(counted&&!allow.alreadyCounted){searches.push(monthKey()+"|"+topic);save()}
@@ -748,14 +832,28 @@ async function doSearch(recoverOnly,recoveryEntry){
   // counts, no sourceStatus, no sourcesOk overwrite. It goes to the
   // separate attempt history instead. Successful recovery merges
   // additively into the original run.
+  const prevRun=recoverOnly?searchRuns.find(r=>r.runId===runId):null;
+  const mergedSourceStatus=mergeSourceStatus(prevRun?prevRun.sourceStatus:null,sourceStatus,requestedSources);
+  const complete=runComplete(mergedSourceStatus); // both sources confirmed success, nothing less
+  const missingForRun=["hn","gh"].filter(k=>!(mergedSourceStatus[k]&&mergedSourceStatus[k].ok));
   if(sourcesOk>=1){
-   const prevRun=recoverOnly?searchRuns.find(r=>r.runId===runId):null;
-   const mergedSourceStatus=mergeSourceStatus(prevRun?prevRun.sourceStatus:null,sourceStatus);
-   recordRun({runId,runAt,topic,dataset:"live",
-    itemCount:(prevRun?prevRun.itemCount||0:0)+out.length,
-    keptCount:(prevRun?prevRun.keptCount||0:0)+kept.length,
-    filteredCount:(prevRun?prevRun.filteredCount||0:0)+dropped.length,
-    sourceStatus:mergedSourceStatus,sourcesOk:Object.values(mergedSourceStatus).filter(v=>v&&v.ok).length,attemptAt});
+   // Per-source counts are REPLACED for requested sources, never added —
+   // retrying a recovery cannot double-count items/kept/filtered.
+   const srcOf=it=>it.sourceKind==="github"?"gh":"hn";
+   const sourceCounts={...((prevRun&&prevRun.sourceCounts)||{})};
+   if(prevRun&&!prevRun.sourceCounts&&requestedSources.length===1){
+    const other=requestedSources[0]==="hn"?"gh":"hn";
+    sourceCounts[other]={itemCount:prevRun.itemCount||0,keptCount:prevRun.keptCount||0,filteredCount:prevRun.filteredCount||0}}
+   requestedSources.forEach(src=>{sourceCounts[src]={
+    itemCount:out.filter(it=>srcOf(it)===src).length,
+    keptCount:kept.filter(it=>srcOf(it)===src).length,
+    filteredCount:dropped.filter(it=>srcOf(it)===src).length}});
+   const sumCounts=k=>Object.values(sourceCounts).reduce((a,v)=>a+(v[k]||0),0);
+   recordCoverage(topic,runId,coverage,attemptAt);
+   recordRun({runId,runAt,topic,dataset:"live",requestedSources,sourceCounts,
+    itemCount:sumCounts("itemCount"),keptCount:sumCounts("keptCount"),filteredCount:sumCounts("filteredCount"),
+    sourceStatus:mergedSourceStatus,sourcesOk:Object.values(mergedSourceStatus).filter(v=>v&&v.ok).length,
+    complete,completion:complete?"complete":"partial",attemptAt});
   }else{
    recordAttempt({kind:recoverOnly?"recovery":"search",runId,topic,at:attemptAt,missing:missing.slice(),
     sourceStatus:JSON.parse(JSON.stringify(sourceStatus)),ok:false});
@@ -774,14 +872,14 @@ async function doSearch(recoverOnly,recoveryEntry){
    else{byKey.set(k,it);data.push(it);added++}});
   save();
   viewMode="live";localStorage.setItem("of_mode",viewMode);
-  const partial=sourcesOk===1&&missing.length===1;
+  const partial=!complete&&sourcesOk>=1;
   // A failed recovery retry KEEPS its pending recovery — never clear it and
   // never report complete coverage when a source is still missing.
   let thisRecovery=null;
-  if(missing.length&&(sourcesOk>=1||recoverOnly)){
-   thisRecovery={topic,missing,runId,runAt,lastAttemptAt:attemptAt,attempts:((prevRecovery&&prevRecovery.attempts)||0)+(recoverOnly?1:0),
+  if(!complete&&(sourcesOk>=1||recoverOnly)){
+   thisRecovery={topic,missing:missingForRun,runId,runAt,lastAttemptAt:attemptAt,attempts:((prevRecovery&&prevRecovery.attempts)||0)+(recoverOnly?1:0),
     attemptHistory:[...((prevRecovery&&prevRecovery.attemptHistory)||[]),
-     ...(recoverOnly&&sourcesOk===0?[{at:attemptAt,missing:missing.slice(),ok:false}]:[])].slice(-20)};
+     ...(recoverOnly&&sourcesOk===0?[{at:attemptAt,missing:missingForRun.slice(),ok:false}]:[])].slice(-20)};
    pendingRecoveries[recoveryKeyOf(thisRecovery)]=thisRecovery;
   }else if(recoverOnly&&prevRecovery){
    // This entry recovered — remove ONLY it; other pending recoveries stay.
@@ -790,12 +888,19 @@ async function doSearch(recoverOnly,recoveryEntry){
   save();updateRecoverBtn();
   const otherPending=recoveryList().filter(r=>!thisRecovery||recoveryKeyOf(r)!==recoveryKeyOf(thisRecovery)).length;
   $("searchInfo").textContent=notes.join(" · ")+". Complaint filter: kept "+kept.length+", filtered out "+dropped.length+" (no complaint language / GitHub issue without business demand). Search run at "+new Date(runAt).toISOString().slice(0,16).replace("T"," ")+" UTC. Added "+added+" new, "+refreshed+" re-found (original run preserved, added to this run). Use Evidence scope for current-run-only vs historical. "
-   +(recoverOnly?"Recovery retry finished — no extra free search consumed. "+(thisRecovery?"⚠ Still missing "+(thisRecovery.missing[0]==="hn"?"Hacker News":"GitHub")+" for \u201c"+topic+"\u201d — coverage is NOT complete; retry again free.":"Missing source recovered — both sources have now returned data for this run.")+(otherPending?" "+otherPending+" other pending recover"+(otherPending===1?"y":"ies")+" preserved.":"")
+   +(recoverOnly?"Recovery retry finished — no extra free search consumed. "+(thisRecovery?"⚠ Still missing "+(thisRecovery.missing[0]==="hn"?"Hacker News":"GitHub")+" for \u201c"+topic+"\u201d — coverage is NOT complete; retry again free.":"Missing source recovered — both sources have confirmed success for this run (complete).")+(otherPending?" "+otherPending+" other pending recover"+(otherPending===1?"y":"ies")+" preserved.":"")
      :partial?"⚠ PARTIAL success: one source succeeded, one failed (see ✓/✗ above). This counted as one free search, but you can retry the missing source FREE with the button below — no extra search consumed. Free searches used: "+searchesThisMonth()+" of "+FREE_SEARCH_LIMIT+"."
      :counted?"Free searches used: "+searchesThisMonth()+" of "+FREE_SEARCH_LIMIT+" this month (browser demo limit)."
             :"⚠ Every source failed, so this search did NOT count against your free allowance — try again in a moment.");
   render(topic);
- }finally{searching=false;$("searchBtn").disabled=false;$("searchBtn").textContent="Search opportunities"}
+ }catch(e){
+  if(!(generation!==dataGeneration||(e&&e.name==="AbortError")))throw e;
+  // Aborted by Clear: stay silent — Clear already reset UI and data.
+ }finally{
+  // Only the current generation may reset the guard; a stale search
+  // finishing after Clear (or after a newer search started) must not
+  // re-enable the button / clear the flag under the newer search.
+  if(generation===dataGeneration){searching=false;$("searchBtn").disabled=false;$("searchBtn").textContent="Search opportunities";if(activeAbort===controller)activeAbort=null}}
 }
 $("searchBtn").onclick=()=>doSearch();
 $("recoverBtn").onclick=()=>{const r=recoveryList()[0];if(r){$("q").value=r.topic;doSearch(r.missing.slice(),r)}};
@@ -821,6 +926,10 @@ $("clearBtn").onclick=()=>{if(confirm("Clear ALL saved data — complaints, sear
  // Clear EVERYTHING, in memory and storage — not just complaints/runs:
  // searches (free-search count), repoSignal, coverageSignal, lastQueryAt
  // (duplicate-search guard), pending recoveries, mode/scope, report.
+ // Invalidate any in-flight search FIRST: bump generation + abort, so a
+ // late-resolving fetch cannot resurrect cleared data.
+ dataGeneration++;if(activeAbort){try{activeAbort.abort()}catch(e){}activeAbort=null}
+ searching=false;$("searchBtn").disabled=false;$("searchBtn").textContent="Search opportunities";
  data=[];searchRuns=[];searchAttempts=[];searches=[];repoSignal={};coverageSignal={};pendingRecoveries={};
  Object.keys(lastQueryAt).forEach(k=>delete lastQueryAt[k]);
  viewMode="live";scopeMode="all";lastReport="";
