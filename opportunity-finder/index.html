@@ -38,9 +38,9 @@ a{color:#facc15}footer{color:#7f8bb3;font-size:13px;padding:24px 0;line-height:1
 <p class="small" id="datasetInfo"></p></section>
 <section class="row" id="dash"></section>
 <section class="card"><h2 style="margin-top:0">🏆 Opportunity dashboard</h2>
-<p class="small"><b>How scoring works (heuristic estimate, not market intelligence):</b> Demand = <b>unique</b> filtered complaints (duplicates removed, diminishing log returns) + capped real engagement (HN points / GitHub comments). Competition = several weak signals combined — existing-tool mentions, incumbent language (“we use…”, “switched from…”), price complaints about current tools, saturation language, and GitHub repo count capped as one small signal only. Monetization = how many <b>distinct complaints</b> mention money — repeating “expensive invoice” 100 times in one complaint counts once, same as saying it once. Live items without complaint language are filtered out before scoring (kept vs filtered shown per trend window). Always verify by talking to real customers.</p>
+<p class="small"><b>How scoring works (heuristic estimate, not market intelligence):</b> Demand = <b>unique</b> filtered complaints weighted by <b>independent voices</b> (repeat authors get diminishing weight where author data exists; duplicates removed, log returns) + capped real engagement (HN points / GitHub comments). Each opportunity shows a confidence level, evidence, limitations, and why-pay read. Competition = several weak signals combined — existing-tool mentions, incumbent language (“we use…”, “switched from…”), price complaints about current tools, saturation language, and GitHub repo count capped as one small signal only. Monetization = how many <b>distinct complaints</b> mention money — repeating “expensive invoice” 100 times in one complaint counts once, same as saying it once. Live items without complaint language are filtered out before scoring (kept vs filtered shown per trend window). Always verify by talking to real customers.</p>
 <div id="results"><p class="small">Search a topic, load the sample dataset, or paste complaints to see scored opportunities.</p></div>
-<button class="ghost" id="copyBtn">Copy research report</button></section>
+<button class="ghost" id="copyBtn">Copy research report ($49 report format)</button><button class="ghost" id="dlBtn">Download report (.md)</button></section>
 
 <section class="card"><h2 style="margin-top:0">Pricing</h2><div class="row">
 <div><div class="label">Free</div><div class="price">$0</div><p class="small">3 opportunity searches / month (browser demo limit — see note)<br>Complaint grouping &amp; scoring</p></div>
@@ -165,7 +165,16 @@ function score(name,items,topic,filteredItems){
  const moneyComplaints=countWith(/pay|paid|invoice|price|cost|expensive|fee|rent|deposit|revenue|cash|charge/);
  // Engagement capped per complaint so one viral post cannot dominate.
  const engagement=items.reduce((a,i)=>a+Math.min(50,i.engagement||0),0);
- const demand=Math.min(100,Math.round(8+22*Math.log2(1+items.length)+10*(painComplaints/n)+Math.min(15,Math.log10(engagement+1)*7.5)));
+ // Independent voices: where author data exists (HN/GitHub), repeat
+ // complaints from the SAME author get diminishing weight (sqrt per
+ // author) — one loud person is not a market. Unknown-author complaints
+ // (pasted/sample/legacy) each count as one voice but are flagged.
+ const byAuthor={};let unknownAuthor=0;
+ items.forEach(i=>{if(i.author){const k=(i.sourceKind||i.source||"")+":"+String(i.author).toLowerCase();byAuthor[k]=(byAuthor[k]||0)+1}else unknownAuthor++});
+ const uniqueAuthors=Object.keys(byAuthor).length;
+ const independentSources=[...new Set(items.map(i=>i.sourceName||(i.sample?"SAMPLE":i.source||"unknown")))];
+ const effectiveVoices=Object.values(byAuthor).reduce((a,c)=>a+Math.sqrt(c),0)+unknownAuthor;
+ const demand=Math.min(100,Math.round(8+22*Math.log2(1+effectiveVoices)+10*(painComplaints/n)+Math.min(15,Math.log10(engagement+1)*7.5)));
  // Competition: multiple weak heuristic signals; repo count is capped small.
  const frac=re=>countWith(re)/n;
  const toolMentions=frac(/\b(software|app|tool|platform|system)\b/);
@@ -206,7 +215,34 @@ function score(name,items,topic,filteredItems){
  else{trend=recent>prior*1.3?"▲ Rising":recent<prior*0.7?"▼ Cooling":"● Steady";
   trendNote=recent+" in last 6 months vs "+prior+" in prior 6 months (equal windows, real dates)"+(excluded?"; "+excluded+" older excluded":"")+"; "+filterNote+biasNote}
  const total=Math.round(demand*.45+(100-competition)*.25+monetization*.30);
- return{demand,competition,compNote,monetization,trend,trendNote,total,engagement,recent,prior,recentF,priorF};
+ // Confidence + evidence + limitations + why-pay, per opportunity.
+ const isSample=items.some(i=>i.sample);
+ const datedShare=items.length?dated.length/items.length:0;
+ let confPts=0;const confWhy=[];
+ if(effectiveVoices>=10){confPts+=3;confWhy.push(Math.round(effectiveVoices)+" effective independent voices")}
+ else if(effectiveVoices>=5){confPts+=2;confWhy.push(Math.round(effectiveVoices)+" effective independent voices")}
+ else if(effectiveVoices>=3){confPts+=1;confWhy.push("only "+Math.round(effectiveVoices)+" effective voices")}
+ else confWhy.push("very few voices ("+Math.round(effectiveVoices)+")");
+ if(uniqueAuthors>=5){confPts+=2;confWhy.push(uniqueAuthors+" unique authors")}else if(uniqueAuthors>=2){confPts+=1;confWhy.push(uniqueAuthors+" unique authors")}
+ if(independentSources.length>=2&&!isSample){confPts+=1;confWhy.push(independentSources.length+" independent sources")}
+ if(datedShare>=0.8){confPts+=1;confWhy.push("mostly dated evidence")}
+ if(trend.includes("?"))confWhy.push("trend unknown");else confPts+=1;
+ if(isSample)confPts=0;
+ const confidence=isSample?"Low (sample data)":confPts>=6?"High":confPts>=3?"Medium":"Low";
+ const evidence=items.length+" unique complaint(s), "+uniqueAuthors+" unique author(s)"+(unknownAuthor?", "+unknownAuthor+" author-unknown":"")+", sources: "+independentSources.join(", ")+"; pain language in "+painComplaints+"/"+items.length+", money language in "+moneyComplaints+"/"+items.length+"; engagement "+engagement+" (capped per complaint); trend: "+trend+" ("+trendNote+")";
+ const limitations=[];
+ if(isSample)limitations.push("SAMPLE dataset — illustrative only, not real demand evidence");
+ limitations.push("heuristic keyword scoring, not verified market size or willingness to pay");
+ if(items.some(i=>i.source==="live"))limitations.push("HN/GitHub skew developer/startup; Reddit/reviews not reachable free from the browser; API caps mean this is a sample, not a census");
+ if(uniqueAuthors>0&&uniqueAuthors<3)limitations.push("few unique authors — could be a loud minority, verify with interviews");
+ if(unknownAuthor)limitations.push(unknownAuthor+" complaint(s) have no author data, so independence cannot be verified for them");
+ if(trend.includes("?"))limitations.push("trend unknown — do not claim growth");
+ const whyPay=moneyComplaints
+  ?moneyComplaints+" of "+items.length+" complaints mention money directly ("+Math.round(100*moneyComplaints/n)+"%)"+(pricePain>0?", and "+Math.round(pricePain*100)+"% complain about the price of a current tool — they already pay for something in this space":"")+(incumbent>0?"; "+Math.round(incumbent*100)+"% mention a tool they currently use, so a budget line already exists":"")+". That is willingness-to-pay evidence, not proof — confirm with a priced offer."
+  :"No direct money language in these complaints — willingness to pay is unproven here. Validate price before building: interview 5 complainers and test a priced landing page.";
+ return{demand,competition,compNote,monetization,trend,trendNote,total,engagement,recent,prior,recentF,priorF,
+  uniqueAuthors,unknownAuthor,independentSources,effectiveVoices:Math.round(effectiveVoices*10)/10,
+  confidence,confidenceWhy:confWhy.join("; "),evidence,limitations,whyPay};
 }
 const IDEA_PLAYBOOK={
 "No-shows & cancellations":{product:"DepositGuard",pitch:"Automatic booking deposits + smart reminders that charge the card only when a client no-shows, with a waitlist that refills cancelled slots in minutes.",mvp:"MVP: booking-page deposit hold (Stripe) → SMS/email reminder ladder → one-tap no-show charge → waitlist auto-fill text blast.",price:"Test $29/mo + keep it cheaper than one lost slot; salons/clinics already lose that weekly."},
@@ -215,7 +251,7 @@ const IDEA_PLAYBOOK={
 "Too expensive / price hikes":{product:"SwitchSaver",pitch:"A lean replacement for the bloated incumbent: only the 20% of features people actually use, flat price locked for 12 months, guided data migration.",mvp:"MVP: import from incumbent CSV → core workflow only → price-lock guarantee page → migration concierge for first 50 switchers.",price:"Test $19–$29/mo flat, price-locked — sell the hike they just got as the reason to switch."},
 "Bad support / no reply":{product:"ReplyRadar",pitch:"Shared inbox that flags any customer message unanswered after 1 hour and escalates it, so nobody falls through the cracks on a busy Saturday.",mvp:"MVP: connect email/SMS → unanswered-age alerts → assign owner → response-time report.",price:"Test $29/mo per location; pitch saved reviews, not software."},
 "Manual work & spreadsheets":{product:"SheetToSystem",pitch:"Turns their exact spreadsheet into a simple app: same columns, but with automatic reminders, totals, and phone access — no retraining.",mvp:"MVP: upload spreadsheet → auto-generated forms/list → due-date alerts → weekly summary email.",price:"Test $19/mo; migration done-for-you for the first cohort."},
-"Finding customers / reviews":{product:"ReviewEngine",pitch:"Automatic review requests after every job/appointment, with unhappy customers routed to a private feedback form before they post publicly.",mvp:"MVP: job-complete trigger → SMS review ask → 4-5★ to Google, 1-3★ to private form → review count dashboard.",price:"Test $29/mo; one extra customer a month covers it."},
+"Finding customers / reviews":{product:"ReviewEngine",pitch:"Policy-safe review requests: every customer gets the same neutral ask after every job/appointment, with a direct link to the public review page. No review gating — happy and unhappy customers are treated identically, no incentives for positive reviews, and every review (good or bad) gets a prompt, professional response. That is what Google/Yelp policy requires, and it builds real trust.",mvp:"MVP: job-complete trigger → same neutral review request to every customer (email first, SMS within allowance) → direct public review link → respond-to-all inbox with reply templates → review count + response-time dashboard. Private feedback form offered to everyone equally as an extra channel, never as a filter.",price:"Test $29/mo; one extra customer a month covers it. Sell trust and response speed, not filtered ratings."},
 "Staff, hiring & turnover":{product:"ShiftFill",pitch:"Shift marketplace for their own bench: open shifts texted to past staff/applicants first, one tap to claim, no-show tracking per worker.",mvp:"MVP: staff list → open-shift SMS blast → claim/confirm → reliability score per worker.",price:"Test $29/mo per location; sell filled shifts, not HR software."},
 "Inventory & stock-outs":{product:"StockWatch",pitch:"Low-stock alerts from a phone count: snap/scan, set par levels, auto-draft the reorder list before the weekend rush hits empty shelves.",mvp:"MVP: item list + par levels → quick count screen → low-stock alerts → one-tap reorder sheet to supplier.",price:"Test $19–$29/mo; pitch one avoided stock-out."},
 "Slow, buggy software":{product:"FastLane",pitch:"A fast, offline-first replacement for the tool that freezes at peak time — loads in under a second, works without signal, syncs later.",mvp:"MVP: core screen rebuilt offline-first → instant search → background sync → crash-free guarantee in the pitch.",price:"Test $29/mo; demo side-by-side speed against their current tool."},
@@ -285,12 +321,35 @@ function render(topic){
  const topics=[...new Set(data.map(d=>d.topic).filter(Boolean))];
  $("chips").innerHTML=topics.map(t=>'<button type="button" class="chip" data-topic="'+esc(t)+'">'+esc(t)+'</button>').join("");
  if(!items.length){$("results").innerHTML='<p class="small">No '+(viewMode==="sample"?"sample":viewMode==="mine"?"pasted":"live complaint")+' data for that topic in this dataset. '+(viewMode==="live"?"Search it live above, or switch dataset tabs — datasets are never mixed.":"Switch dataset tabs above — datasets are never mixed.")+'</p>';lastReport="";return}
- lastReport="OPPORTUNITY REPORT"+(topic?" — "+topic:"")+"\nDataset: "+DATASET_LABEL[viewMode]+" (never mixed)\nMulti-label grouping: one complaint can count in several categories; category counts can sum above total complaints. Trend counts can be biased by API caps/sorting (newest sampled per window, not a census); kept vs filtered per window is shown with each trend, and trends are unknown when filter rates differ wildly. Scores count unique complaints only; repeated keywords in one complaint count once.\nGenerated: "+new Date().toISOString().slice(0,10)+"\nHeuristic scores, not verified market data. Filtered out before scoring: "+filteredOut+" item(s) without complaint language. Duplicates removed: "+dupesRemoved+".\n";
- $("results").innerHTML=groups.map(g=>{const id=idea(g,topic);
-  lastReport+="\n"+g.name+" — heuristic score "+g.total+"/100 (demand "+g.demand+", competition "+g.competition+" ["+g.compNote+"], monetization "+g.monetization+"), "+g.trend+" ("+g.trendNote+"), "+g.items.length+" complaints"+(g.overlap?" ("+g.overlap+" multi-labelled)":"")+"\nIdea: "+id.title+". "+id.pitch+" "+id.mvp+" "+id.price+"\nSources:\n"
+ const top=groups[0];
+ lastReport="# Opportunity Research Report"+(topic?" — "+topic:"")+"\n\n"
+  +"Generated: "+new Date().toISOString().slice(0,10)+" · Dataset: "+DATASET_LABEL[viewMode]+" (datasets never mixed)\n\n"
+  +"## Executive summary\n\n"
+  +(top?"Top opportunity: **"+top.name+"** — heuristic score "+top.total+"/100, confidence "+top.confidence+", from "+top.items.length+" unique complaint(s) by "+top.uniqueAuthors+" unique author(s). "+top.whyPay+"\n\n":"")
+  +"Analyzed "+items.length+" unique complaint(s); "+filteredOut+" item(s) filtered out before scoring (no complaint language); "+dupesRemoved+" duplicate(s) removed.\n\n"
+  +"## Methodology & honesty box\n\n"
+  +"- Sources: Hacker News + GitHub issues via free public APIs (live), or labelled sample/pasted data. Reddit/reviews are not reachable free from the browser, so coverage skews developer/startup.\n"
+  +"- Complaint filter: live items need complaint language; GitHub issues also need business language. Filtered items are counted per trend window.\n"
+  +"- Scoring is a transparent heuristic (demand / competition / monetization), NOT verified market size. Unique complaints only; repeated keywords count once; repeat authors get diminishing weight; volume uses log returns.\n"
+  +"- Trends compare equal 6-month windows on real dates, show kept vs filtered per window, and are reported unknown when filter rates differ wildly or samples are too small. API caps mean samples, not a census.\n"
+  +"- Multi-label grouping: one complaint can count in several categories; category counts can sum above total complaints.\n\n"
+  +"## Opportunities (ranked)\n";
+ $("results").innerHTML=groups.map((g,rank)=>{const id=idea(g,topic);
+  lastReport+="\n### "+(rank+1)+". "+g.name+" — "+g.total+"/100 (confidence: "+g.confidence+")\n\n"
+   +"- Scores: demand "+g.demand+" · competition "+g.competition+" (lower = emptier; "+g.compNote+") · monetization "+g.monetization+"\n"
+   +"- Trend: "+g.trend+" — "+g.trendNote+"\n"
+   +"- Confidence: "+g.confidence+" ("+g.confidenceWhy+")\n"
+   +"- Evidence: "+g.evidence+"\n"
+   +"- Why they might pay: "+g.whyPay+"\n"
+   +"- Limitations: "+g.limitations.join("; ")+".\n"
+   +"- Idea: **"+id.title+"**. "+id.pitch+"\n"
+   +"- "+id.mvp+"\n"
+   +"- Pricing test: "+id.price+"\n"
+   +"- Validation next steps: interview 5 people with this exact complaint; put up a priced landing page for "+id.title.split(" — ")[0]+" and measure signups/deposits before building; do not build on this report alone.\n"
+   +"- Sources:\n"
    +g.items.slice(0,5).map(i=>{const dt=typeof i.ts==="number"?new Date(i.ts).toISOString().slice(0,10):"date unknown";
      const src=i.sample?"SAMPLE dataset (not a real source)":i.source==="pasted"?"user-pasted":(i.sourceName||"live source");
-     return "  - ["+dt+"] "+src+": \""+i.text.slice(0,200)+"\""+(i.url?" — "+i.url:"")}).join("\n")+"\n";
+     return "  - ["+dt+"] "+src+(i.author?" by "+i.author:"")+": \""+i.text.slice(0,200)+"\""+(i.url?" — "+i.url:"")}).join("\n")+"\n";
   const ex=g.items[0];
   const src=ex.url?' <a href="'+esc(ex.url)+'" target="_blank" rel="noopener noreferrer">source</a>':"";
   const date=typeof ex.ts==="number"?new Date(ex.ts).toISOString().slice(0,10):"date unknown";
@@ -298,9 +357,13 @@ function render(topic){
   +'<span class="'+(g.trend.includes("▲")?"trend-up":g.trend.includes("▼")?"trend-down":g.trend.includes("?")?"trend-unknown":"trend-flat")+'"><b>'+esc(g.trend)+'</b></span> '
   +(g.items.some(i=>i.sample)?'<span class="badge sample">SAMPLE</span> ':"")
   +(g.items.some(i=>i.source==="live")?'<span class="badge live">LIVE SOURCE</span>':"")
+  +'<p class="small"><b>Confidence: '+esc(g.confidence)+'</b> ('+esc(g.confidenceWhy)+') · '+g.uniqueAuthors+' unique author(s)'+(g.unknownAuthor?', '+g.unknownAuthor+' author-unknown':'')+' · sources: '+esc(g.independentSources.join(", "))+'</p>'
   +'<p class="small">'+g.items.length+' complaint(s)'+(g.overlap?' ('+g.overlap+' also in other categories)':'')+' · Demand '+g.demand+' · Competition '+g.competition+' (lower = emptier; '+esc(g.compNote)+') · Monetization '+g.monetization+' · Engagement '+g.engagement+' · '+esc(g.trendNote)+'</p>'
   +'<div class="bar"><i style="width:'+g.total+'%"></i></div>'
   +'<p><b>💡 '+esc(id.title)+'</b><br><span class="small">'+esc(id.pitch)+'<br>'+esc(id.mvp)+'<br><b>'+esc(id.price)+'</b></span></p>'
+  +'<p class="small"><b>Evidence:</b> '+esc(g.evidence)+'</p>'
+  +'<p class="small"><b>Why they might pay:</b> '+esc(g.whyPay)+'</p>'
+  +'<p class="small"><b>Limitations:</b> '+esc(g.limitations.join("; "))+'.</p>'
   +'<p class="small">“'+esc(ex.text.slice(0,280))+'” — '+esc(date)+src+'</p></div>'}).join("");
 }
 $("chips").addEventListener("click",e=>{const b=e.target.closest("[data-topic]");if(!b)return;$("q").value=b.dataset.topic;doSearch()});
@@ -322,7 +385,7 @@ async function fetchLive(topic){
    const j=await r.json();hnOk=true;total+=j.nbHits||0;
    (j.hits||[]).forEach(h=>{if(seenHN.has(h.objectID))return;seenHN.add(h.objectID);
     const text=stripHtml(h.comment_text||h.title||"");if(text.length<30)return;pulled++;
-    out.push({topic,text:text.slice(0,600),sample:false,ts:h.created_at_i?h.created_at_i*1000:null,source:"live",sourceKind:"hackernews",sourceName:"Hacker News",engagement:h.points||0,url:"https://news.ycombinator.com/item?id="+h.objectID})});
+    out.push({topic,text:text.slice(0,600),sample:false,ts:h.created_at_i?h.created_at_i*1000:null,source:"live",sourceKind:"hackernews",sourceName:"Hacker News",author:h.author||null,engagement:h.points||0,url:"https://news.ycombinator.com/item?id="+h.objectID})});
   }
   notes.push("Hacker News (date-sorted, per 6-month window): "+total+" total matches in 12mo, "+pulled+" usable comments pulled");
  }catch(e){notes.push("Hacker News search failed ("+e.message+") — no results faked")}
@@ -336,7 +399,7 @@ async function fetchLive(topic){
    const j=await r.json();ghOk=true;total+=j.total_count||0;
    (j.items||[]).forEach(it=>{if(it.pull_request||seenGH.has(it.html_url))return;seenGH.add(it.html_url);
     const text=((it.title||"")+". "+stripHtml(it.body||"")).trim();if(text.length<30)return;pulled++;
-    out.push({topic,text:text.slice(0,600),sample:false,ts:it.created_at?Date.parse(it.created_at):null,source:"live",sourceKind:"github",sourceName:"GitHub issue",engagement:it.comments||0,url:it.html_url})});
+    out.push({topic,text:text.slice(0,600),sample:false,ts:it.created_at?Date.parse(it.created_at):null,source:"live",sourceKind:"github",sourceName:"GitHub issue",author:(it.user&&it.user.login)||null,engagement:it.comments||0,url:it.html_url})});
   }
   notes.push("GitHub issues only (is:issue, PRs excluded, per 6-month window): "+total+" total matches in 12mo, "+pulled+" pulled");
  }catch(e){notes.push("GitHub search failed ("+e.message+") — no results faked")}
@@ -413,6 +476,10 @@ $("sampleBtn").onclick=()=>{data=data.filter(d=>!d.sample).concat(SAMPLE);viewMo
 $("clearBtn").onclick=()=>{if(confirm("Clear all saved complaints?")){data=[];save();render("")}};
 $("datasetToggle").addEventListener("click",e=>{const b=e.target.closest("[data-mode]");if(!b||searching)return;viewMode=b.dataset.mode;localStorage.setItem("of_mode",viewMode);render($("q").value.trim().toLowerCase())});
 $("copyBtn").onclick=async()=>{try{await navigator.clipboard.writeText(lastReport||"No report yet");alert("Report copied")}catch(e){alert(lastReport||"No report yet")}};
+$("dlBtn").onclick=()=>{if(!lastReport){alert("No report yet — search or load data first");return}
+ const blob=new Blob([lastReport],{type:"text/markdown"});const a=document.createElement("a");
+ a.href=URL.createObjectURL(blob);a.download="opportunity-report-"+new Date().toISOString().slice(0,10)+".md";
+ document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
 const startQ=new URLSearchParams(location.search).get("q")||"";if(startQ)$("q").value=startQ;
 render(startQ.toLowerCase());
 if(searchesThisMonth()>0)$("searchInfo").textContent="Free plan: "+searchesThisMonth()+" of "+FREE_SEARCH_LIMIT+" searches used this month (browser demo limit).";
