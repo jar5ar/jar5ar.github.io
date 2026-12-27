@@ -18,7 +18,7 @@ a{color:#facc15}footer{color:#7f8bb3;font-size:13px;padding:24px 0;line-height:1
 .chain{margin:10px 0;padding:12px;border:1px solid #33427a;border-radius:14px;background:#0d1430}.chain h3{margin:0 0 8px;font-size:15px}.chain-step{padding:8px 10px;border-left:3px solid #facc15;background:#141b33;border-radius:0 10px 10px 0}.chain-step b{color:#facc15}.chain-arrow{text-align:center;color:#93a2cf;font-weight:900;line-height:1.2;padding:2px 0}.chain ul{margin:4px 0 2px;padding-left:18px}.toggle{display:flex;gap:8px;flex-wrap:wrap}.toggle button{width:auto;margin:0;background:#1e2a52;color:#fff}.toggle button.on{background:#facc15;color:#111}button:disabled{opacity:.55}details{margin:10px 0;border:1px solid #26315c;border-radius:12px;padding:10px 12px;background:#101831}summary{cursor:pointer;font-weight:800;color:#facc15}.top3{border:1px solid #facc15;border-radius:14px;padding:12px;margin:12px 0;background:#191f3d}.chip{display:inline-block;margin:4px 4px 0 0;padding:8px 11px;background:#1e2a52;border-radius:999px;cursor:pointer;font-size:14px;border:0;color:#fff;width:auto}
 </style></head><body><div class="wrap">
 <header><div class="badge">🔎 OPPORTUNITY FINDER V8</div><h1>Find what people <span>already complain about.</span></h1>
-<p class="sub">Search scans real public discussions (Hacker News + GitHub issues, free public APIs). We group complaints into business problems, score them with a transparent heuristic, and turn them into SaaS &amp; app ideas, each with an evidence chain (complaint → category → existing products → pricing mentions → dissatisfaction → product gap → validation plan). No fake revenue. No fabricated demand.</p></header>
+<p class="sub">Search scans real public discussions (Hacker News + GitHub issues, free public APIs). We group complaints into business problems, score them with a transparent heuristic, and turn them into SaaS &amp; app ideas, each with an evidence chain (complaint → category → existing products → pricing mentions → dissatisfaction → product-gap hypothesis → validation plan). No fake revenue. No fabricated demand.</p></header>
 
 <section class="card"><label class="label">1 · Search a topic / niche (live internet search)</label>
 <div class="row row2"><input id="q" placeholder="e.g. salons, contractors, landlords, gyms…"><button id="searchBtn" style="margin:0">Search opportunities</button></div>
@@ -40,7 +40,7 @@ a{color:#facc15}footer{color:#7f8bb3;font-size:13px;padding:24px 0;line-height:1
 <p class="small" id="runInfo"></p></section>
 <section class="row" id="dash"></section>
 <section class="card"><h2 style="margin-top:0">🏆 Opportunity dashboard</h2>
-<p class="small"><b>How scoring works (heuristic estimate, not market intelligence):</b> Demand = <b>unique</b> filtered complaints weighted by <b>independent voices</b> (repeat authors get diminishing weight where author data exists; duplicates removed, log returns) + capped real engagement (HN points / GitHub comments). Each opportunity shows a confidence level, evidence, limitations, and why-pay read. Competition = competitor-discovery signals — candidate incumbents extracted with generic phrases stoplisted and proper-name validation (names UNVERIFIED); unknown coverage increases uncertainty (neutral pull + penalty + confidence cap), never rewards an empty market; price pain attributed only when same complaint mentions both. Signals: paid-pricing language ($/month, paid plan, premium), incumbent and saturation language, price complaints about current tools — plus GitHub repo count labelled weak and capped at 5 points. This is not a substitute for researching actual commercial competitors, their pricing and reviews. Monetization = how many <b>distinct complaints</b> mention money — repeating “expensive invoice” 100 times in one complaint counts once, same as saying it once. Live items without complaint language are filtered out before scoring (kept vs filtered shown per trend window). Always verify by talking to real customers.</p>
+<p class="small"><b>How scoring works (heuristic estimate, not market intelligence):</b> Demand = <b>unique</b> filtered complaints weighted by <b>independent voices</b> (repeat authors get diminishing weight where author data exists; duplicates removed, log returns) + capped real engagement (HN points / GitHub comments). Each opportunity shows a confidence level, evidence, limitations, and why-pay read. Competition = competitor-discovery signals — candidate incumbents extracted with generic phrases stoplisted and proper-name validation (names UNVERIFIED); unknown competitor evidence increases uncertainty (neutral pull + penalty + confidence cap), never rewards an empty market; price pain attributed only when same complaint mentions both. Signals: paid-pricing language ($/month, paid plan, premium), incumbent and saturation language, price complaints about current tools — plus GitHub repo count labelled weak and capped at 5 points. This is not a substitute for researching actual commercial competitors, their pricing and reviews. Monetization = how many <b>distinct complaints</b> mention money — repeating “expensive invoice” 100 times in one complaint counts once, same as saying it once. Live items without complaint language are filtered out before scoring (kept vs filtered shown per trend window). Always verify by talking to real customers.</p>
 <div id="results"><p class="small">Search a topic, load the sample dataset, or paste complaints to see scored opportunities.</p></div>
 <button class="ghost" id="copyBtn">Copy research report ($49 report format)</button><button class="ghost" id="dlBtn">Download report (.md)</button></section>
 
@@ -126,6 +126,12 @@ function complaintCheck(it){
 const save=()=>{try{localStorage.setItem("of_data",JSON.stringify(data.slice(-500)));localStorage.setItem("of_searches",JSON.stringify(searches));localStorage.setItem("of_repos",JSON.stringify(repoSignal));localStorage.setItem("of_coverage",JSON.stringify(coverageSignal));localStorage.setItem("of_recovery",JSON.stringify(pendingRecovery))}catch(e){}};
 const stripHtml=s=>{const d=document.createElement("div");d.innerHTML=String(s||"");return (d.textContent||"").replace(/\s+/g," ").trim()};
 const normText=t=>String(t||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+// Software-pricing language only: a dollar figure needs a billing period
+// or plan/subscription context. Bare dollar amounts (revenue, salary,
+// deposits, lost income) are NOT pricing evidence.
+const SOFTWARE_PRICING_RE=/(?:\$\s?\d[\d,]*(?:\.\d{1,2})?\s*(?:\/|per\s+)(?:month|mo|year|yr|user|seat|location)\b|\b(?:paid plan|premium plan|pro plan|subscription\s+(?:fee|cost|price)|per month|monthly subscription|annual plan)\b)/i;
+const runIdsOf=d=>Array.isArray(d.runIds)&&d.runIds.length?d.runIds:(d.runId?[d.runId]:[]);
+const lastRunIdOf=d=>d.lastRunId||runIdsOf(d)[runIdsOf(d).length-1]||null;
 // Unique-complaint counting: exact/near-exact duplicates (same normalized
 // text) count ONCE, keeping the highest-engagement copy. Copy-pasting the
 // same complaint 50 times cannot inflate any score.
@@ -217,7 +223,7 @@ function score(name,items,topic,filteredItems){
  const repoPts=(typeof repos==="number")?Math.min(5,Math.log10(repos+1)*1.25):0; // WEAK signal only, max 5 pts — repos are not commercial competitors
  // Actual competitor discovery from complaint text: named incumbents in
  // "we use X / switched from X / alternative to X" + paid-pricing language.
- const paidPricing=frac(/(\$\s?\d|per month|\/mo\b|paid plan|premium|pro plan|pricing|subscription|\bfee\b)/);
+ const paidPricing=frac(SOFTWARE_PRICING_RE);
  const compNames={};let namedComplaints=0,linkedPriceComplaints=0;
  const pricePainRe=/\b(expensive|overpriced|price hike|raised prices|subscription fee|fees)\b/i;
  items.forEach(i=>{const names=extractCompetitorNames(i.text);
@@ -227,13 +233,13 @@ function score(name,items,topic,filteredItems){
  const namedShare=namedComplaints/n;
  let rawCompetition=Math.round(12+toolMentions*16+incumbent*20+paidPricing*20+namedShare*18+pricePain*10+saturation*8+repoPts);
  rawCompetition=Math.max(5,Math.min(95,rawCompetition));
- // Unknown coverage increases UNCERTAINTY, not attractiveness.
+ // Unknown competitor evidence increases UNCERTAINTY, not attractiveness.
  const coverageSignals=(namedComplaints>0?0.45:0)+Math.min(0.25,paidPricing)+Math.min(0.2,incumbent)+Math.min(0.1,toolMentions/2);
  const competitionCoverage=Math.round(Math.min(1,coverageSignals*(0.4+0.6*Math.min(1,n/15)))*100)/100;
  const coverageLevel=namedComplaints===0?"unknown":competitionCoverage>=0.55?"partial (named, unverified)":"low";
  const competition=coverageLevel==="unknown"?Math.max(rawCompetition,50):Math.round(rawCompetition*competitionCoverage+50*(1-competitionCoverage));
  const uncertaintyPenalty=coverageLevel==="unknown"?8:Math.round((1-competitionCoverage)*6);
- const compNote="candidate competitors named in complaints (UNVERIFIED, stoplist+proper-name validated, not a company database): "+(competitors.length?competitors.join(", "):"none passed validation")+" · competitor coverage: "+coverageLevel+" ("+Math.round(competitionCoverage*100)+"%) · raw competition "+rawCompetition+" → effective "+competition+" (unknown coverage pulled to neutral, penalised "+uncertaintyPenalty+"pts, never rewarded as empty market) · paid-pricing language "+Math.round(paidPricing*100)+"% · incumbent language "+Math.round(incumbent*100)+"% · tool mentions "+Math.round(toolMentions*100)+"% · price-of-current-tool "+Math.round(pricePain*100)+"%"+(typeof repos==="number"?" · GitHub repos "+repos+" (WEAK, capped 5pts — repos ≠ commercial competitors)":" · no repo signal")+" — heuristic only; verify actual paid competitors, pricing and reviews";
+ const compNote="candidate competitors named in complaints (UNVERIFIED, stoplist+proper-name validated, not a company database): "+(competitors.length?competitors.join(", "):"none passed validation")+" · competitor evidence strength: "+coverageLevel+" ("+Math.round(competitionCoverage*100)+"%) — evidence strength = complaint-language signal strength, NOT proportion of commercial competitors discovered · raw competition "+rawCompetition+" → effective "+competition+" (unknown competitor evidence pulled to neutral, penalised "+uncertaintyPenalty+"pts, never rewarded as empty market) · paid-pricing language "+Math.round(paidPricing*100)+"% · incumbent language "+Math.round(incumbent*100)+"% · tool mentions "+Math.round(toolMentions*100)+"% · price-of-current-tool "+Math.round(pricePain*100)+"%"+(typeof repos==="number"?" · GitHub repos "+repos+" (WEAK, capped 5pts — repos ≠ commercial competitors)":" · no repo signal")+" — heuristic only; verify actual paid competitors, pricing and reviews";
  const monetization=Math.min(100,Math.round(20+45*(moneyComplaints/n)+18*Math.log2(1+moneyComplaints)));
  const dated=items.filter(i=>typeof i.ts==="number"&&i.ts>0);
  let trend,trendNote;
@@ -263,7 +269,7 @@ function score(name,items,topic,filteredItems){
  else{trend=recent>prior*1.3?"▲ Rising":recent<prior*0.7?"▼ Cooling":"● Steady";
   trendNote=recent+" in last 6 months vs "+prior+" in prior 6 months (equal windows, real dates)"+(excluded?"; "+excluded+" older excluded":"")+"; "+filterNote+biasNote}
  const cov=topic?coverageSignal[topic]:null;
- const coverageNote=" Sample/coverage: sampled "+sampledRecent+" item(s) last 6mo, "+sampledPrior+" prior 6mo (caps 100 HN + 50 GitHub per window)"+(cov&&cov.totalMatches?" of ~"+cov.totalMatches+" total API matches in 12mo (~"+Math.min(100,Math.round(100*(sampledRecent+sampledPrior)/Math.max(1,cov.totalMatches)))+"% sampled)":"; total market coverage unknown")+". Similar filter rates do NOT establish comparable market coverage — sources, caps and sorting differ by window.";
+ const coverageNote=" Sample/coverage: sampled "+sampledRecent+" item(s) last 6mo, "+sampledPrior+" prior 6mo (caps 100 HN + 50 GitHub per window)"+(cov&&cov.totalMatches?" of ~"+cov.totalMatches+" total API matches in 12mo (~"+Math.min(100,Math.round(100*(sampledRecent+sampledPrior)/Math.max(1,cov.totalMatches)))+"% sampled)":"; total market evidence strength unknown")+". Similar filter rates do NOT establish comparable market coverage — sources, caps and sorting differ by window.";
  const trendConfidence=trend.includes("?")?"Unknown":(sampledRecent>=20&&sampledPrior>=20&&Math.abs(recentRate-priorRate)<=0.15?"Medium":"Low");
  trendNote+=" Trend confidence: "+trendConfidence+"."+coverageNote;
  const total=Math.max(0,Math.round(demand*.45+(100-competition)*.25+monetization*.30)-uncertaintyPenalty);
@@ -280,8 +286,8 @@ function score(name,items,topic,filteredItems){
  if(datedShare>=0.8){confPts+=1;confWhy.push("mostly dated evidence")}
  if(trend.includes("?"))confWhy.push("trend unknown");else confPts+=1;
  if(isSample)confPts=0;
- if(coverageLevel==="unknown"){confPts=Math.min(confPts,2);confWhy.push("competitor coverage unknown — confidence capped; absence of discovered competitors is uncertainty, not opportunity")}
- else if(competitionCoverage<0.55){confPts=Math.max(0,confPts-1);confWhy.push("competitor coverage only "+Math.round(competitionCoverage*100)+"% (unverified names)")}
+ if(coverageLevel==="unknown"){confPts=Math.min(confPts,2);confWhy.push("competitor evidence strength unknown — confidence capped; absence of discovered competitors is uncertainty, not opportunity")}
+ else if(competitionCoverage<0.55){confPts=Math.max(0,confPts-1);confWhy.push("competitor evidence strength only "+Math.round(competitionCoverage*100)+"% (unverified names; evidence strength is signal strength from complaint language, NOT the proportion of commercial competitors discovered)")}
  const confidence=isSample?"Low (sample data)":confPts>=6?"High":confPts>=3?"Medium":"Low";
  const evidence=items.length+" unique complaint(s), "+uniqueAuthors+" unique author(s)"+(unknownAuthor?", "+unknownAuthor+" author-unknown":"")+", sources: "+independentSources.join(", ")+"; pain language in "+painComplaints+"/"+items.length+", money language in "+moneyComplaints+"/"+items.length+"; engagement "+engagement+" (capped per complaint); trend: "+trend+" ("+trendNote+")";
  const limitations=[];
@@ -291,10 +297,10 @@ function score(name,items,topic,filteredItems){
  if(uniqueAuthors>0&&uniqueAuthors<3)limitations.push("few unique authors — could be a loud minority, verify with interviews");
  if(unknownAuthor)limitations.push(unknownAuthor+" complaint(s) have no author data, so independence cannot be verified for them");
  if(trend.includes("?"))limitations.push("trend unknown — do not claim growth");
- if(coverageLevel==="unknown")limitations.push("competitor coverage UNKNOWN: no validated competitor name discovered, so low competition is unproven — total penalised "+uncertaintyPenalty+"pts and confidence capped rather than rewarding an apparently empty market");
- else limitations.push("competitor names are unverified mentions (coverage "+Math.round(competitionCoverage*100)+"%), not researched commercial competitors with checked pricing/reviews");
+ if(coverageLevel==="unknown")limitations.push("competitor evidence strength UNKNOWN: no validated competitor name discovered, so low competition is unproven — total penalised "+uncertaintyPenalty+"pts and confidence capped rather than rewarding an apparently empty market");
+ else limitations.push("competitor names are unverified mentions (evidence strength "+Math.round(competitionCoverage*100)+"%), not researched commercial competitors with checked pricing/reviews");
  const whyPay=moneyComplaints
-  ?moneyComplaints+" of "+items.length+" complaints mention money directly ("+Math.round(100*moneyComplaints/n)+"%)"+(pricePain>0?", and "+Math.round(pricePain*100)+"% complain about the price of a current tool — they already pay for something in this space":"")+(incumbent>0?"; "+Math.round(incumbent*100)+"% mention a tool they currently use, so a budget line may exist":"")+(namedComplaints&&pricePain&&!linkedPriceComplaints?". Note: price complaints and named competitors occur in DIFFERENT complaints, so price pain cannot be attributed to any named competitor":"")+(linkedPriceComplaints?". In "+linkedPriceComplaints+" complaint(s) the SAME complaint names a competitor and complains about price, supporting (not proving) that link":"")+". That is willingness-to-pay evidence, not proof — confirm with a priced offer."
+  ?moneyComplaints+" of "+items.length+" complaints mention money directly ("+Math.round(100*moneyComplaints/n)+"%)"+(pricePain>0?", and "+Math.round(pricePain*100)+"% complain about the price of a current tool — they already pay for something in this space":"")+(incumbent>0?"; "+Math.round(incumbent*100)+"% mention a tool they currently use, so a budget line may exist":"")+(namedComplaints&&pricePain&&!linkedPriceComplaints?". Note: price complaints and named competitors occur in DIFFERENT complaints, so price pain cannot be attributed to any named competitor":"")+(linkedPriceComplaints?". In "+linkedPriceComplaints+" complaint(s) the SAME complaint names a competitor and complains about price — even same-sentence co-occurrence does NOT establish the price complaint is about that product; the gap stays a hypothesis":"")+". That is willingness-to-pay evidence, not proof — confirm with a priced offer."
   :"No direct money language in these complaints — willingness to pay is unproven here. Validate price before building: interview 5 complainers and test a priced landing page.";
  return{demand,competition,rawCompetition,competitionCoverage,coverageLevel,uncertaintyPenalty,namedComplaints,linkedPriceComplaints,pricePainComplaints:items.filter(i=>pricePainRe.test(i.text)).length,compNote,competitors,trendConfidence,monetization,trend,trendNote,total,engagement,recent,prior,recentF,priorF,
   uniqueAuthors,unknownAuthor,independentSources,effectiveVoices:Math.round(effectiveVoices*10)/10,
@@ -360,26 +366,36 @@ function idea(g,topic){
 // ---- Evidence chain (V7) ----
 // Per opportunity: Complaint discovered → Problem category → Existing
 // commercial products → Actual pricing → Customer dissatisfaction →
-// Potential product gap → Validation plan. Built only from the complaints
+// Potential product gap (hypothesis) → Validation plan. Built only from the complaints
 // in this dataset; missing data is labelled unknown, never filled in.
 // Pricing figures are MENTIONS extracted from complaint text — what
 // complainers said, NOT verified competitor pricing.
 function pricingMentions(items){
  const out=[];const seen=new Set();
  const re=/\$\s?\d[\d,]*(?:\.\d{1,2})?(?:\s*(?:\/|per\s+)(?:month|mo|year|yr|user|seat|location))?/gi;
- items.forEach(i=>{
-  let m;const t=String(i.text||"");
+ // Only software-pricing context counts: billing period on the amount, or
+ // subscription/plan/pricing/software words nearby. Revenue, salaries,
+ // deposits, lost income etc. are excluded even with a dollar figure.
+ const CTX=/\b(subscription|plan|pricing|price|software|app|tool|platform|saas|monthly|annual|per month|per year|billing|vendor)\b/i;
+ const EXCLUDE=/\b(revenue|salary|salaries|wage|wages|payroll|deposit|deposits|lost|losing|loss|income|profit|rent|loan|mortgage|sales|earnings|refund|damages|budget)\b/i;
+ for(const i of items){
+  if(out.length>=6)break; // outer loop stops too, not just the inner one
+  let m;const t=String(i.text||"");re.lastIndex=0;
   while((m=re.exec(t))){
+   if(out.length>=6)break;
+   const a=Math.max(0,m.index-80),b=Math.min(t.length,m.index+m[0].length+80);
+   const ctx=t.slice(a,b);
+   const hasPeriod=/(?:\/|per\s+)(?:month|mo|year|yr|user|seat|location)\b/i.test(m[0]);
+   if(EXCLUDE.test(ctx))continue;
+   if(!hasPeriod&&!CTX.test(ctx))continue;
    const amount=m[0].replace(/\s+/g," ").trim();
    const key=amount.toLowerCase()+"|"+normText(t).slice(0,80);
    if(seen.has(key))continue;seen.add(key);
-   const a=Math.max(0,m.index-60),b=Math.min(t.length,m.index+m[0].length+60);
    out.push({amount,snippet:(a>0?"…":"")+t.slice(a,b).replace(/\s+/g," ").trim()+(b<t.length?"…":""),
     author:i.author||null,ts:typeof i.ts==="number"?i.ts:null,url:i.url||null,
     src:i.sample?"SAMPLE":i.source==="pasted"?"user-pasted":(i.sourceName||"live source")});
-   if(out.length>=6)break;
   }
- });
+ }
  return out;
 }
 function citeLine(i){
@@ -391,7 +407,7 @@ function evidenceChain(g,topic,id){
  const items=g.items,n=items.length;
  const top=[...items].sort((a,b)=>(b.engagement||0)-(a.engagement||0)).slice(0,3);
  const prices=pricingMentions(items);
- const paidLang=items.filter(i=>/(\$\s?\d|per month|\/mo\b|paid plan|premium|pro plan|pricing|subscription|\bfee\b)/i.test(i.text)).length;
+ const paidLang=items.filter(i=>SOFTWARE_PRICING_RE.test(i.text)).length;
  const pain=items.filter(i=>/hate|kill|brutal|mess|never|always|lose|lost|waste|frustrat|annoying|terrible|fed up|sick of/i.test(i.text)).length;
  const pricePain=items.filter(i=>/expensive|overpriced|price hike|raised prices|subscription fee|fees/i.test(i.text)).length;
  const compNames=(g.competitors||[]).map(c=>c.replace(/\s*\(\d+, unverified\)$/,"").replace(/\s*\(\d+\)$/,""));
@@ -406,15 +422,15 @@ function evidenceChain(g,topic,id){
   "Heuristic score "+g.total+"/100 (demand "+g.demand+" · competition "+g.competition+" · monetization "+g.monetization+"), confidence "+g.confidence+" ("+g.confidenceWhy+"). Trend: "+g.trend+"."]});
  steps.push({title:"3 · Existing commercial products",lines:compNames.length?[
   "Candidate names mentioned by complainers (generic phrases like \u201cThis\u201d / \u201cMy Old Process\u201d stoplisted, proper-name pattern required): "+g.competitors.join(", ")+". Every name is UNVERIFIED — not checked against company domains or a product database; do not present any as a confirmed competitor until verified.",
-  "Competitor coverage: "+g.coverageLevel+" ("+Math.round((g.competitionCoverage||0)*100)+"%). Only incumbents complainers happened to name are found — NOT a full competitor list. Verify product, pricing and reviews manually."]
- :["No candidate competitor name passed validation — existing products are UNKNOWN, not absent. Coverage unknown increased uncertainty (score penalised, confidence capped) instead of making this more attractive.",
+  "Competitor evidence strength: "+g.coverageLevel+" ("+Math.round((g.competitionCoverage||0)*100)+"%). Only incumbents complainers happened to name are found — NOT a full competitor list. Verify product, pricing and reviews manually."]
+ :["No candidate competitor name passed validation — existing products are UNKNOWN, not absent. Competitor evidence unknown increased uncertainty (score penalised, confidence capped) instead of making this more attractive.",
    "Do not read as \u201cno competition\u201d: search the niche for paid tools, pricing pages and reviews before building."]});
  steps.push({title:"4 · Actual pricing (mentions, not verified)",lines:prices.length?[
   "Pricing figures mentioned inside the complaints. These are complainant-reported MENTIONS, not verified competitor pricing — confirm on the vendor's pricing page before using them:",
   ...prices.map(x=>"• "+x.amount+" — \u201c"+x.snippet+"\u201d ("+x.src+(x.author?", "+x.author:"")+(x.ts?", "+new Date(x.ts).toISOString().slice(0,10):"")+")"+(x.url?" — "+x.url:"")),
-  paidLang+" of "+n+" complaint(s) contain paid-pricing language ($/month, paid plan, premium, fees…)."]
+  paidLang+" of "+n+" complaint(s) contain software-pricing language ($/month, per month, subscription/plan context only — bare dollar amounts excluded)."]
  :["No dollar figure is mentioned in these complaints — actual pricing is UNKNOWN from this data.",
-   paidLang?paidLang+" of "+n+" complaint(s) still use paid-pricing language (paid plan / premium / fees), so people likely pay for something here — but the amount is unverified."
+   paidLang?paidLang+" of "+n+" complaint(s) still use software-pricing language (paid plan / subscription / per-month), so people likely pay for something here — but the amount is unverified."
            :"No paid-pricing language either — no evidence in this data that anyone pays for a solution today."]});
  steps.push({title:"5 · Customer dissatisfaction",lines:[
   "Pain language in "+pain+" of "+n+" complaint(s); current-tool price pain in "+pricePain+" of "+n+"; total capped engagement "+g.engagement+".",
@@ -422,15 +438,15 @@ function evidenceChain(g,topic,id){
   g.whyPay]});
  const linked=g.linkedPriceComplaints||0;
  const gap=linked>0
-  ?"In "+linked+" complaint(s), the SAME complaint names a candidate competitor ("+compNames.join("/")+") AND complains about price — that same-complaint link supports (does not prove) complainers pay it and find it too expensive. Leaner/cheaper tool for \u201c"+g.name.toLowerCase()+"\u201d is the candidate gap. Names unverified; unproven until deposits."
+  ?"HYPOTHESIS (not established): in "+linked+" complaint(s), the SAME complaint names a candidate competitor ("+compNames.join("/")+") AND complains about price. Even same-sentence co-occurrence does NOT establish the customer is complaining about that product, pays it, or would switch — it only makes a leaner/cheaper \u201c"+g.name.toLowerCase()+"\u201d tool a hypothesis to test. Names unverified; unproven until deposits."
   :compNames.length&&pricePain
-  ?"Candidate name(s) ("+compNames.join(", ")+", unverified) and price complaints both appear, but NEVER in the same complaint — this does NOT establish price complaints refer to that competitor or that complainers pay it. Do not claim a cheaper-than-"+compNames[0]+" gap; verify product, payers and price first."
+  ?"HYPOTHESIS (not established): candidate name(s) ("+compNames.join(", ")+", unverified) and price complaints both appear, but NEVER in the same complaint — this does NOT establish price complaints refer to that competitor or that complainers pay it. Do not claim a cheaper-than-"+compNames[0]+" gap; verify product, payers and price first."
   :compNames.length
-  ?"Candidate name(s) ("+compNames.join(", ")+", unverified) mentioned, price pain is not the complaint — candidate gap is better/simpler \u201c"+g.name.toLowerCase()+"\u201d, not cheaper. Verify product first."
+  ?"HYPOTHESIS (not established): candidate name(s) ("+compNames.join(", ")+", unverified) mentioned, price pain is not the complaint — a better/simpler \u201c"+g.name.toLowerCase()+"\u201d tool is a hypothesis, not an established gap. Verify product first."
   :pricePain
-  ?"Price pain without a validated named incumbent — someone may charge, or costs sit elsewhere. Gap unconfirmed: find who gets paid first."
-  :"No validated named incumbent and no price pain — gap NOT established; unknown coverage is uncertainty, not an empty market. Treat \u201c"+id.title.split(" — ")[0]+"\u201d as hypothesis, not discovered gap.";
- steps.push({title:"6 · Potential product gap",lines:[gap,
+  ?"HYPOTHESIS (not established): price pain without a validated named incumbent — someone may charge, or costs sit elsewhere. Gap unconfirmed: find who gets paid first."
+  :"HYPOTHESIS (not established): no validated named incumbent and no price pain — gap NOT established; unknown competitor evidence is uncertainty, not an empty market. Treat \u201c"+id.title.split(" — ")[0]+"\u201d as hypothesis, not discovered gap.";
+ steps.push({title:"6 · Potential product gap (hypothesis — not established)",lines:[gap,
   "Idea (template-based, grounded in the quotes above): "+id.title+". "+id.mvp,
   "Pricing hypothesis to test: "+id.price]});
  steps.push({title:"7 · Validation plan",lines:[
@@ -461,10 +477,17 @@ function render(topic){
  document.querySelectorAll("#datasetToggle button").forEach(b=>b.classList.toggle("on",b.dataset.mode===viewMode));
  const inDataset=data.filter(d=>datasetOf(d)===viewMode);
  const topicScoped=topic?inDataset.filter(d=>d.topic.includes(topic)||d.text.toLowerCase().includes(topic)):inDataset;
- const runAts=topicScoped.map(d=>d.runAt).filter(x=>typeof x==="number");
- const latestRunAt=runAts.length?Math.max(...runAts):null;
- const currentItems=latestRunAt?topicScoped.filter(d=>d.runAt===latestRunAt):[];
- const historicalItems=topicScoped.filter(d=>d.runAt!==latestRunAt);
+ // Current run = the run of the most recently seen item. An item belongs
+ // to EVERY run that found it (runIds list); rediscovery never overwrites
+ // its original runId/runAt, so original + recovered + re-found items
+ // appear together under "current run only".
+ const seenAts=topicScoped.map(d=>d.lastSeenAt||d.runAt).filter(x=>typeof x==="number");
+ const latestSeenAt=seenAts.length?Math.max(...seenAts):null;
+ const latestItem=latestSeenAt?topicScoped.find(d=>(d.lastSeenAt||d.runAt)===latestSeenAt):null;
+ const latestRunId=latestItem?lastRunIdOf(latestItem):null;
+ const latestRunAt=latestItem?(latestItem.runAt||latestSeenAt):null;
+ const currentItems=latestRunId?topicScoped.filter(d=>runIdsOf(d).includes(latestRunId)):[];
+ const historicalItems=topicScoped.filter(d=>!currentItems.includes(d));
  const scoped=scopeMode==="current"?currentItems:topicScoped;
  const fmtRun=ts=>ts?new Date(ts).toISOString().slice(0,16).replace("T"," ")+" UTC":"no timestamped run yet";
  if($("scopeSel"))$("scopeSel").value=scopeMode;
@@ -494,27 +517,27 @@ function render(topic){
   +"- Sources: Hacker News + GitHub issues via free public APIs (live), or labelled sample/pasted data. Reddit/reviews are not reachable free from the browser, so coverage skews developer/startup.\n"
   +"- Complaint filter: live items need complaint language; GitHub issues also need business language. Filtered items are counted per trend window.\n"
   +"- Scoring is a transparent heuristic (demand / competition / monetization), NOT verified market size. Unique complaints only; repeated keywords count once; repeat authors get diminishing weight; volume uses log returns.\n"
-  +"- Competition: named incumbents + paid-pricing language extracted from complaints; GitHub repo count is a weak signal capped at 5 points and is NOT commercial competitor research.\n"
+  +"- Competition: named incumbents + software-pricing language (billing-period/plan context only) extracted from complaints; GitHub repo count is a weak signal capped at 5 points and is NOT commercial competitor research.\n"
   +"- Trends compare equal 6-month windows on real dates, show kept vs filtered per window, and are reported unknown when filter rates differ wildly or samples are too small. API caps mean samples, not a census; similar filter rates do not establish comparable coverage. Trend confidence and sample/coverage are shown per opportunity.\n"
-  +"- Evidence chain per opportunity: complaint \u2192 category \u2192 existing products (only incumbents named in complaints) \u2192 pricing MENTIONS extracted from complaint text (complainant-reported, NOT verified vendor pricing) \u2192 dissatisfaction quotes/signals \u2192 candidate product gap \u2192 concrete validation plan. Missing data is labelled unknown, never filled in.\n"
+  +"- Evidence chain per opportunity: complaint \u2192 category \u2192 existing products (only incumbents named in complaints) \u2192 pricing MENTIONS extracted from complaint text (complainant-reported, NOT verified vendor pricing) \u2192 dissatisfaction quotes/signals \u2192 product-gap hypothesis \u2192 concrete validation plan. Missing data is labelled unknown, never filled in.\n"
   +"- Multi-label grouping: one complaint can count in several categories; category counts can sum above total complaints.\n"
   +"- Competitor names: generic phrases stoplisted, proper-name pattern required; surviving names are UNVERIFIED mentions, not checked against domains/product database.\n"
-  +"- Gap claims require same-complaint evidence: price pain attributed to a named competitor only when one complaint mentions both.\n"
-  +"- Unknown competitor coverage increases uncertainty: competition pulled to neutral, total penalised, confidence capped — empty market never rewarded.\n"
+  +"- Product gaps are HYPOTHESES, never established: even when one complaint names a product and complains about price in the same sentence, that does not establish the complaint is about that product.\n"
+  +"- Competitor evidence strength is signal strength from complaint language, NOT the proportion of commercial competitors discovered. Unknown competitor evidence increases uncertainty: competition pulled to neutral, total penalised, confidence capped — empty market never rewarded.\n"
   +"- Search runs timestamped; current vs historical distinguished; scope used: "+scopeMode+".\n"
   +"- Free limit is browser-only, NOT commercially enforceable; no subscription sold/entitled. Auth, server quotas, rate limiting, payment-entitlement checks required before subscriptions.\n\n"
   +"## Top 3 opportunities at a glance\n\n"
-  +groups.slice(0,3).map((g,i)=>{const id=idea(g,topic);return (i+1)+". **"+g.name+"** — "+g.total+"/100, confidence "+g.confidence+", competitor coverage "+g.coverageLevel+" — "+id.title}).join("\n")
+  +groups.slice(0,3).map((g,i)=>{const id=idea(g,topic);return (i+1)+". **"+g.name+"** — "+g.total+"/100, confidence "+g.confidence+", competitor evidence strength "+g.coverageLevel+" — "+id.title}).join("\n")
   +"\n\n## Contents\n\n"
   +groups.map((g,i)=>"- ["+(i+1)+". "+g.name+" — "+g.total+"/100](#"+(i+1)+"-"+g.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")+"-"+g.total+"100-confidence-"+g.confidence.toLowerCase().replace(/[^a-z]+/g,"-").replace(/^-|-$/g,"")+")").join("\n")
   +"\n\nDetailed evidence follows, top 3 first in ranked order. In the app UI evidence is collapsed/expandable.\n\n"
   +"## Opportunities (ranked, detailed evidence)\n";
  const top3Html='<div class="top3"><b>🏆 Top 3 at a glance</b><ol style="margin:8px 0 0;padding-left:20px">'
-  +groups.slice(0,3).map(g=>'<li><b>'+esc(g.name)+'</b> — '+g.total+'/100 · confidence '+esc(g.confidence)+' · competitor coverage '+esc(g.coverageLevel)+'</li>').join("")
+  +groups.slice(0,3).map(g=>'<li><b>'+esc(g.name)+'</b> — '+g.total+'/100 · confidence '+esc(g.confidence)+' · competitor evidence strength '+esc(g.coverageLevel)+'</li>').join("")
   +'</ol><p class="small">Detailed evidence is expandable; opportunities after top 3 start collapsed.</p></div>';
  $("results").innerHTML=top3Html+groups.map((g,rank)=>{const id=idea(g,topic);const steps=evidenceChain(g,topic,id);
   lastReport+="\n### "+(rank+1)+". "+g.name+" — "+g.total+"/100 (confidence: "+g.confidence+")\n\n"
-   +"- Scores: demand "+g.demand+" · competition effective "+g.competition+" (raw "+g.rawCompetition+", coverage "+g.coverageLevel+" "+Math.round(g.competitionCoverage*100)+"%, uncertainty penalty "+g.uncertaintyPenalty+"pts; "+g.compNote+") · monetization "+g.monetization+"\n"
+   +"- Scores: demand "+g.demand+" · competition effective "+g.competition+" (raw "+g.rawCompetition+", evidence strength "+g.coverageLevel+" "+Math.round(g.competitionCoverage*100)+"%, uncertainty penalty "+g.uncertaintyPenalty+"pts; "+g.compNote+") · monetization "+g.monetization+"\n"
    +"- Trend: "+g.trend+" — "+g.trendNote+"\n"
    +"- Confidence: "+g.confidence+" ("+g.confidenceWhy+")\n"
    +"- Evidence: "+g.evidence+"\n"
@@ -537,7 +560,7 @@ function render(topic){
   +(g.items.some(i=>i.sample)?'<span class="badge sample">SAMPLE</span> ':"")
   +(g.items.some(i=>i.source==="live")?'<span class="badge live">LIVE SOURCE</span>':"")
   +'<p class="small"><b>Confidence: '+esc(g.confidence)+'</b> ('+esc(g.confidenceWhy)+') · '+g.uniqueAuthors+' unique author(s)'+(g.unknownAuthor?', '+g.unknownAuthor+' author-unknown':'')+' · sources: '+esc(g.independentSources.join(", "))+'</p>'
-  +'<p class="small">'+g.items.length+' complaint(s)'+(g.overlap?' ('+g.overlap+' also in other categories)':'')+' · Demand '+g.demand+' · Competition effective '+g.competition+' (raw '+g.rawCompetition+', coverage '+esc(g.coverageLevel)+', penalty '+g.uncertaintyPenalty+'pts; '+esc(g.compNote)+') · Monetization '+g.monetization+' · Engagement '+g.engagement+' · '+esc(g.trendNote)+'</p>'
+  +'<p class="small">'+g.items.length+' complaint(s)'+(g.overlap?' ('+g.overlap+' also in other categories)':'')+' · Demand '+g.demand+' · Competition effective '+g.competition+' (raw '+g.rawCompetition+', evidence strength '+esc(g.coverageLevel)+', penalty '+g.uncertaintyPenalty+'pts; '+esc(g.compNote)+') · Monetization '+g.monetization+' · Engagement '+g.engagement+' · '+esc(g.trendNote)+'</p>'
   +'<div class="bar"><i style="width:'+g.total+'%"></i></div>'
   +'<p><b>💡 '+esc(id.title)+'</b><br><span class="small">'+esc(id.pitch)+'<br>'+esc(id.mvp)+'<br><b>'+esc(id.price)+'</b></span></p>'
   +'<details><summary>Detailed evidence, why-pay &amp; limitations (expand)</summary>'
@@ -622,9 +645,14 @@ async function doSearch(recoverOnly){
   // returns data. If every source fails, nothing is counted and the user
   // can retry immediately — failures never burn the free allowance.
   $("searchInfo").textContent="Searching Hacker News + GitHub live for \u201c"+topic+"\u201d… (a free search counts only if an API returns data; "+searchesThisMonth()+" of "+FREE_SEARCH_LIMIT+" used this month)";
-  const runAt=Date.now();const runId=(recoverOnly&&pendingRecovery&&pendingRecovery.runId)?pendingRecovery.runId:topic+"@"+runAt;
+  const prevRecovery=pendingRecovery;
+  // Recovery results JOIN the original run: same runId AND original runAt,
+  // so they appear together with the original results in current-run scope.
+  const runAt=(recoverOnly&&prevRecovery&&prevRecovery.runAt)?prevRecovery.runAt:Date.now();
+  const attemptAt=Date.now();
+  const runId=(recoverOnly&&prevRecovery&&prevRecovery.runId)?prevRecovery.runId:topic+"@"+runAt;
   const {out,notes,sourcesOk,sourceStatus}=await fetchLive(topic,recoverOnly||null);
-  out.forEach(it=>{it.runId=runId;it.runAt=runAt;it.firstSeenAt=runAt;it.lastSeenAt=runAt});
+  out.forEach(it=>{it.runId=runId;it.runIds=[runId];it.firstRunId=runId;it.lastRunId=runId;it.runAt=runAt;it.firstSeenAt=attemptAt;it.lastSeenAt=attemptAt});
   const counted=!recoverOnly&&sourcesOk>=1;
   if(counted&&!allow.alreadyCounted){searches.push(monthKey()+"|"+topic);save()}
   if(counted)lastQueryAt[topic]=Date.now();
@@ -636,17 +664,28 @@ async function doSearch(recoverOnly){
   const byKey=new Map(data.map(d=>[(d.topic||"")+"|"+normText(d.text),d])); // per-topic dedupe
   let added=0,refreshed=0;kept.concat(dropped).forEach(it=>{const k=(it.topic||topic)+"|"+normText(it.text);if(!normText(it.text))return;
    const prev=byKey.get(k);
-   if(prev){prev.runId=it.runId;prev.runAt=it.runAt;prev.lastSeenAt=it.lastSeenAt;if(!prev.firstSeenAt)prev.firstSeenAt=it.firstSeenAt;refreshed++}
+   if(prev){ // rediscovery: keep original runId/runAt/firstSeenAt; append this run
+    if(!Array.isArray(prev.runIds)||!prev.runIds.length)prev.runIds=prev.runId?[prev.runId]:[];
+    if(!prev.runIds.includes(it.runId))prev.runIds.push(it.runId);
+    if(!prev.firstRunId)prev.firstRunId=prev.runId||it.runId;
+    prev.lastRunId=it.runId;prev.lastSeenAt=it.lastSeenAt;
+    if(!prev.firstSeenAt)prev.firstSeenAt=it.firstSeenAt;
+    if(typeof it.filtered==="boolean")prev.filtered=it.filtered;
+    refreshed++}
    else{byKey.set(k,it);data.push(it);added++}});
   save();
   viewMode="live";localStorage.setItem("of_mode",viewMode);
   const missing=[];if((!recoverOnly||recoverOnly.includes("hn"))&&!sourceStatus.hn.ok)missing.push("hn");if((!recoverOnly||recoverOnly.includes("gh"))&&!sourceStatus.gh.ok)missing.push("gh");
   const partial=sourcesOk===1&&missing.length===1;
-  pendingRecovery=missing.length&&sourcesOk>=1?{topic,missing,runId,runAt}:null;save();
+  // A failed recovery retry KEEPS pendingRecovery — never clear it and
+  // never report complete coverage when a source is still missing.
+  pendingRecovery=missing.length&&(sourcesOk>=1||recoverOnly)
+   ?{topic,missing,runId,runAt,lastAttemptAt:attemptAt,attempts:((prevRecovery&&prevRecovery.attempts)||0)+(recoverOnly?1:0)}
+   :null;save();
   $("recoverBtn").style.display=pendingRecovery?"":"none";
   if(pendingRecovery)$("recoverBtn").textContent="Retry missing source free — "+(missing[0]==="hn"?"Hacker News":"GitHub")+" only, no extra search used";
-  $("searchInfo").textContent=notes.join(" · ")+". Complaint filter: kept "+kept.length+", filtered out "+dropped.length+" (no complaint language / GitHub issue without business demand). Search run at "+new Date(runAt).toISOString().slice(0,16).replace("T"," ")+" UTC. Added "+added+" new, "+refreshed+" re-found/re-stamped to this run. Use Evidence scope for current-run-only vs historical. "
-   +(recoverOnly?"Recovery retry finished — no extra free search consumed. "+(pendingRecovery?"Still missing a source; retry again free.":"Coverage now complete.")
+  $("searchInfo").textContent=notes.join(" · ")+". Complaint filter: kept "+kept.length+", filtered out "+dropped.length+" (no complaint language / GitHub issue without business demand). Search run at "+new Date(runAt).toISOString().slice(0,16).replace("T"," ")+" UTC. Added "+added+" new, "+refreshed+" re-found (original run preserved, added to this run). Use Evidence scope for current-run-only vs historical. "
+   +(recoverOnly?"Recovery retry finished — no extra free search consumed. "+(pendingRecovery?"⚠ Still missing "+(pendingRecovery.missing[0]==="hn"?"Hacker News":"GitHub")+" — coverage is NOT complete; retry again free.":"Missing source recovered — both sources have now returned data for this run.")
      :partial?"⚠ PARTIAL success: one source succeeded, one failed (see ✓/✗ above). This counted as one free search, but you can retry the missing source FREE with the button below — no extra search consumed. Free searches used: "+searchesThisMonth()+" of "+FREE_SEARCH_LIMIT+"."
      :counted?"Free searches used: "+searchesThisMonth()+" of "+FREE_SEARCH_LIMIT+" this month (browser demo limit)."
             :"⚠ Every source failed, so this search did NOT count against your free allowance — try again in a moment.");
@@ -666,9 +705,9 @@ $("addBtn").onclick=()=>{
   let ts=batchDate,text=line;
   const m=line.match(/^(\d{4}-\d{2}-\d{2})\s*[|\-:]\s*(.+)$/);
   if(m){const p=Date.parse(m[1]);if(!isNaN(p)){ts=p;text=m[2]}}
-  data.push({topic,text,sample:false,ts:(typeof ts==="number"&&!isNaN(ts))?ts:null,source:"pasted",engagement:0,runId:"paste@"+Date.now(),runAt:Date.now(),firstSeenAt:Date.now(),lastSeenAt:Date.now()})});
+  const pasteRun="paste@"+Date.now();data.push({topic,text,sample:false,ts:(typeof ts==="number"&&!isNaN(ts))?ts:null,source:"pasted",engagement:0,runId:pasteRun,runIds:[pasteRun],firstRunId:pasteRun,lastRunId:pasteRun,runAt:Date.now(),firstSeenAt:Date.now(),lastSeenAt:Date.now()})});
  viewMode="mine";localStorage.setItem("of_mode",viewMode);save();$("paste").value="";render(topic==="general"?"":topic)};
-$("sampleBtn").onclick=()=>{const runAt=Date.now();data=data.filter(d=>!d.sample).concat(SAMPLE.map(d=>({...d,runId:"sample@"+runAt,runAt,firstSeenAt:runAt,lastSeenAt:runAt})));viewMode="sample";localStorage.setItem("of_mode",viewMode);save();render("")};
+$("sampleBtn").onclick=()=>{const runAt=Date.now();data=data.filter(d=>!d.sample).concat(SAMPLE.map(d=>({...d,runId:"sample@"+runAt,runIds:["sample@"+runAt],firstRunId:"sample@"+runAt,lastRunId:"sample@"+runAt,runAt,firstSeenAt:runAt,lastSeenAt:runAt})));viewMode="sample";localStorage.setItem("of_mode",viewMode);save();render("")};
 $("clearBtn").onclick=()=>{if(confirm("Clear all saved complaints?")){data=[];save();render("")}};
 $("scopeSel").addEventListener("change",e=>{scopeMode=e.target.value;localStorage.setItem("of_scope",scopeMode);render($("q").value.trim().toLowerCase())});
 $("datasetToggle").addEventListener("click",e=>{const b=e.target.closest("[data-mode]");if(!b||searching)return;viewMode=b.dataset.mode;localStorage.setItem("of_mode",viewMode);render($("q").value.trim().toLowerCase())});
