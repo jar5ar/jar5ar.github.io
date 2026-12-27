@@ -120,6 +120,11 @@ function updateRecoverBtn(){const list=recoveryList(),btn=$("recoverBtn");if(!bt
 // run that returned zero complaints is still the latest run — current-run
 // scope must show it empty, never fall back to the previous successful run.
 let searchRuns=[];try{searchRuns=JSON.parse(localStorage.getItem("of_runs")||"[]")}catch(e){searchRuns=[]}
+// Failed attempts are history, NOT evidence: kept in a separate registry so
+// a failed search/recovery never updates a run record as if it succeeded.
+let searchAttempts=[];try{searchAttempts=JSON.parse(localStorage.getItem("of_attempts")||"[]")}catch(e){searchAttempts=[]}
+if(!Array.isArray(searchAttempts))searchAttempts=[];
+function recordAttempt(a){searchAttempts.push(a);searchAttempts=searchAttempts.slice(-100)}
 if(!Array.isArray(searchRuns))searchRuns=[];
 function recordRun(run){const i=searchRuns.findIndex(r=>r.runId===run.runId);
  Object.keys(run).forEach(k=>{if(run[k]===undefined)delete run[k]});if(i>=0)searchRuns[i]={...searchRuns[i],...run,sourceStatus:{...(searchRuns[i].sourceStatus||{}),...(run.sourceStatus||{})}};
@@ -147,7 +152,7 @@ function complaintCheck(it){
  if(isGH)return pain&&biz?{ok:true,why:"complaint + business language"}:{ok:false,why:"GitHub issue without complaint+business language — not counted as demand"};
  return pain?{ok:true,why:"complaint language"}:{ok:false,why:"no complaint language"};
 }
-const save=()=>{try{localStorage.setItem("of_data",JSON.stringify(data.slice(-500)));localStorage.setItem("of_searches",JSON.stringify(searches));localStorage.setItem("of_repos",JSON.stringify(repoSignal));localStorage.setItem("of_coverage",JSON.stringify(coverageSignal));localStorage.setItem("of_recoveries",JSON.stringify(pendingRecoveries));localStorage.removeItem("of_recovery");localStorage.setItem("of_runs",JSON.stringify(searchRuns.slice(-100)))}catch(e){}};
+const save=()=>{try{localStorage.setItem("of_data",JSON.stringify(data.slice(-500)));localStorage.setItem("of_searches",JSON.stringify(searches));localStorage.setItem("of_repos",JSON.stringify(repoSignal));localStorage.setItem("of_coverage",JSON.stringify(coverageSignal));localStorage.setItem("of_recoveries",JSON.stringify(pendingRecoveries));localStorage.removeItem("of_recovery");localStorage.setItem("of_runs",JSON.stringify(searchRuns.slice(-100)));localStorage.setItem("of_attempts",JSON.stringify(searchAttempts.slice(-100)))}catch(e){}};
 const stripHtml=s=>{const d=document.createElement("div");d.innerHTML=String(s||"");return (d.textContent||"").replace(/\s+/g," ").trim()};
 const normText=t=>String(t||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 // Software-pricing language only: a dollar figure needs a billing period
@@ -166,9 +171,22 @@ function uniqueComplaints(items){
   if(!prev||(it.engagement||0)>(prev.engagement||0))byKey.set(k,it)});
  return[...byKey.values()];
 }
+// Word-boundary keyword matching: "app" must not match "happy" or
+// "appointment", "fee" must not match "feel", "rent" must not match
+// "current". Stems get explicit variant lists; other keywords allow only
+// plain inflections (s/es/d/ed/ing/ly/er/est) before the closing boundary.
+const KEYWORD_STEMS={cancel:/\bcancel(?:s|led|ling|ed|ing|lation|lations)?\b/i,
+ schedul:/\bschedul(?:e|es|ed|ing)\b/i,reschedul:/\breschedul(?:e|es|ed|ing)\b/i,
+ collect:/\bcollect(?:s|ed|ing|ion|ions)?\b/i,bug:/\bbug(?:s|gy)?\b/i};
+const _kwCache={};
+function keywordRe(k){const key=String(k).toLowerCase();
+ if(_kwCache[key])return _kwCache[key];
+ const re=KEYWORD_STEMS[key]||new RegExp("\\b"+key.split(/[\s-]+/).map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("[\\s-]+")+"(?:s|es|d|ed|ing|ly|er|est)?\\b","i");
+ return _kwCache[key]=re}
+const hasKeyword=(text,k)=>keywordRe(k).test(String(text||""));
 function labelsFor(it){
- const t=it.text.toLowerCase();
- const hits=THEMES.filter(([name,keys])=>keys.some(k=>t.includes(k))).map(([name])=>name);
+ const t=it.text;
+ const hits=THEMES.filter(([name,keys])=>keys.some(k=>hasKeyword(t,k))).map(([name])=>name);
  return hits.length?hits:["Other recurring problems"];
 }
 function group(items,topic,filteredItems){
@@ -223,8 +241,8 @@ function score(name,items,topic,filteredItems){
  // so stuffing keywords or duplicating complaints cannot inflate scores.
  const n=Math.max(1,items.length);
  const countWith=re=>items.filter(i=>re.test(i.text.toLowerCase())).length;
- const painComplaints=countWith(/hate|kill|brutal|mess|never|always|lose|lost|waste|frustrat|annoying|terrible/);
- const moneyComplaints=countWith(/pay|paid|invoice|price|cost|expensive|fee|rent|deposit|revenue|cash|charge/);
+ const painComplaints=countWith(/\b(hate|hates|hated|kill|kills|killed|brutal|mess|messy|never|always|lose|loses|lost|waste|wastes|wasted|frustrat\w*|annoying|terrible)\b/);
+ const moneyComplaints=countWith(/\b(pay|pays|paying|paid|invoice|invoices|price|prices|pricing|cost|costs|expensive|fee|fees|rent|rents|deposit|deposits|revenue|cash|charge|charges|charged)\b/);
  // Engagement capped per complaint so one viral post cannot dominate.
  const engagement=items.reduce((a,i)=>a+Math.min(50,i.engagement||0),0);
  // Independent voices: where author data exists (HN/GitHub), repeat
@@ -371,13 +389,13 @@ function idea(g,topic){
  const play=IDEA_PLAYBOOK[g.name]||IDEA_PLAYBOOK["Other recurring problems"];
  const txt=g.items.map(i=>i.text.toLowerCase()).join(" ");
  const signals=[];
- if(/deposit/.test(txt))signals.push("they already ask for deposits");
- if(/text|sms|reminder/.test(txt))signals.push("reminder texts come up");
- if(/double book/.test(txt))signals.push("double-bookings named");
- if(/spreadsheet|by hand|manual/.test(txt))signals.push("manual/spreadsheet work named");
- if(/expensive|overpriced|raised prices|price hike|fees/.test(txt))signals.push("current-tool price pain named");
- if(/never respond|no reply|ignored|support/.test(txt))signals.push("support silence named");
- if(/unpaid|paid late|chasing/.test(txt))signals.push("late payment named");
+ if(/\bdeposits?\b/.test(txt))signals.push("they already ask for deposits");
+ if(/\b(text|texts|texting|sms|reminder|reminders)\b/.test(txt))signals.push("reminder texts come up");
+ if(/\bdouble[\s-]?book(?:s|ed|ing|ings)?\b/.test(txt))signals.push("double-bookings named");
+ if(/\b(spreadsheets?|by hand|manual|manually)\b/.test(txt))signals.push("manual/spreadsheet work named");
+ if(/\b(expensive|overpriced|raised prices|price hike|fees)\b/.test(txt))signals.push("current-tool price pain named");
+ if(/\b(never respond|no reply|ignored|support)\b/.test(txt))signals.push("support silence named");
+ if(/\b(unpaid|paid late|chasing)\b/.test(txt))signals.push("late payment named");
  const evidence=g.items.length+" complaint(s)"+(g.overlap?", "+g.overlap+" also tagged other problems":"")+(signals.length?"; signals: "+signals.join(", "):"");
  const smsNote=/sms|text/i.test(play.pitch+" "+play.mvp)
   ?" Messaging costs apply: SMS is not free — include a monthly text allowance in the plan, charge overage per text, and default to email/push where possible to protect margin.":"";
@@ -432,8 +450,8 @@ function evidenceChain(g,topic,id){
  const top=[...items].sort((a,b)=>(b.engagement||0)-(a.engagement||0)).slice(0,3);
  const prices=pricingMentions(items);
  const paidLang=items.filter(i=>SOFTWARE_PRICING_RE.test(i.text)).length;
- const pain=items.filter(i=>/hate|kill|brutal|mess|never|always|lose|lost|waste|frustrat|annoying|terrible|fed up|sick of/i.test(i.text)).length;
- const pricePain=items.filter(i=>/expensive|overpriced|price hike|raised prices|subscription fee|fees/i.test(i.text)).length;
+ const pain=items.filter(i=>/\b(hate|hates|hated|kill|kills|killed|brutal|mess|messy|never|always|lose|loses|lost|waste|wastes|wasted|frustrat\w*|annoying|terrible|fed up|sick of)\b/i.test(i.text)).length;
+ const pricePain=items.filter(i=>/\b(expensive|overpriced|price hike|raised prices|subscription fee|fees)\b/i.test(i.text)).length;
  const compNames=(g.competitors||[]).map(c=>c.replace(/\s*\(\d+, unverified\)$/,"").replace(/\s*\(\d+\)$/,""));
  const isSample=items.some(i=>i.sample);
  const steps=[];
@@ -449,6 +467,16 @@ function evidenceChain(g,topic,id){
   "Competitor evidence strength: "+g.coverageLevel+" ("+Math.round((g.competitionCoverage||0)*100)+"%). Only incumbents complainers happened to name are found — NOT a full competitor list. Verify product, pricing and reviews manually."]
  :["No candidate competitor name passed validation — existing products are UNKNOWN, not absent. Competitor evidence unknown increased uncertainty (score penalised, confidence capped) instead of making this more attractive.",
    "Do not read as \u201cno competition\u201d: search the niche for paid tools, pricing pages and reviews before building."]});
+ // Competitor research structure: fields exist so manual verification has
+ // a home, but every cell stays BLANK/UNVERIFIED until a human checks the
+ // official site/pricing page/reviews. Nothing here is fabricated.
+ const blank="— blank, verify manually —";
+ const matrixRows=(compNames.length?compNames:["— none discovered in complaints —"]).map(nm=>[
+  nm+(compNames.length?" (unverified mention)":""),blank,blank,blank,blank,blank,
+  compNames.length?"see dissatisfaction quotes (step 5); switching evidence unverified":blank,blank,"UNVERIFIED"]);
+ steps.push({title:"3b · Competitor research matrix (UNVERIFIED — manual verification required)",
+  lines:["Structure for verified competitor research. Official website, pricing page, verified prices, target customers, reviews and verified date are intentionally BLANK: this tool has not checked them and must not invent them. Fill each cell only from the vendor's official site/pricing page and named review sources, then set Status + Verified date. Until then every row is UNVERIFIED and the report is not comprehensive market research."],
+  table:{head:["Competitor","Official website","Pricing page","Verified price","Target customers","Reviews (source · rating · count)","Complaints / switching evidence","Verified date","Status"],rows:matrixRows}});
  steps.push({title:"4 · Actual pricing (mentions, not verified)",lines:prices.length?[
   "Pricing figures mentioned inside the complaints. These are complainant-reported MENTIONS, not verified competitor pricing — confirm on the vendor's pricing page before using them:",
   ...prices.map(x=>"• "+x.amount+" — \u201c"+x.snippet+"\u201d ("+x.src+(x.author?", "+x.author:"")+(x.ts?", "+new Date(x.ts).toISOString().slice(0,10):"")+")"+(x.url?" — "+x.url:"")),
@@ -487,12 +515,18 @@ function chainHtml(steps){
  return '<details><summary>🔗 Evidence chain (expand)</summary><div class="chain">'
   +steps.map((st,i)=>(i?'<div class="chain-arrow">↓</div>':"")
    +'<div class="chain-step"><b>'+esc(st.title)+'</b><ul>'
-   +st.lines.map(l=>"<li>"+esc(l)+"</li>").join("")+"</ul></div>").join("")
+   +st.lines.map(l=>"<li>"+esc(l)+"</li>").join("")+"</ul>"
+   +(st.table?'<div style="overflow-x:auto"><table><thead><tr>'+st.table.head.map(h=>"<th>"+esc(h)+"</th>").join("")+"</tr></thead><tbody>"
+     +st.table.rows.map(r=>"<tr>"+r.map(c=>"<td>"+esc(c)+"</td>").join("")+"</tr>").join("")+"</tbody></table></div>":"")
+   +"</div>").join("")
   +"</div></details>";
 }
 function chainMd(steps){
+ const cell=c=>String(c).replace(/\|/g,"\\|").replace(/\n/g," ");
  return "\n#### Evidence chain\n\n"
-  +steps.map(st=>"**"+st.title+"**\n"+st.lines.map(l=>"- "+l).join("\n")).join("\n\n↓\n\n")+"\n";
+  +steps.map(st=>"**"+st.title+"**\n"+st.lines.map(l=>"- "+l).join("\n")
+   +(st.table?"\n\n| "+st.table.head.map(cell).join(" | ")+" |\n| "+st.table.head.map(()=>"---").join(" | ")+" |\n"
+     +st.table.rows.map(r=>"| "+r.map(cell).join(" | ")+" |").join("\n"):"")).join("\n\n↓\n\n")+"\n";
 }
 
 let lastReport="";
@@ -500,7 +534,7 @@ function render(topic){
  // Datasets are never mixed: only the selected dataset is scored/shown.
  document.querySelectorAll("#datasetToggle button").forEach(b=>b.classList.toggle("on",b.dataset.mode===viewMode));
  const inDataset=data.filter(d=>datasetOf(d)===viewMode);
- const topicScoped=topic?inDataset.filter(d=>d.topic.includes(topic)||d.text.toLowerCase().includes(topic)):inDataset;
+ const topicScoped=topic?inDataset.filter(d=>d.topic===topic||hasKeyword(d.text,topic)):inDataset;
  // Current run = the run of the most recently seen item. An item belongs
  // to EVERY run that found it (runIds list); rediscovery never overwrites
  // its original runId/runAt, so original + recovered + re-found items
@@ -511,7 +545,7 @@ function render(topic){
  // Latest run comes from the independent run registry (matching dataset +
  // topic) when available — including zero-complaint runs. Item-derived
  // fallback only for legacy data saved before the registry existed.
- const registryRuns=searchRuns.filter(r=>r.dataset===viewMode&&(!topic||r.topic===topic||(r.topic&&topic&&r.topic.includes(topic))));
+ const registryRuns=searchRuns.filter(r=>r.dataset===viewMode&&(!topic||r.topic===topic));
  const latestRun=registryRuns.length?registryRuns[registryRuns.length-1]:null;
  const latestRunId=latestRun?latestRun.runId:(latestItem?lastRunIdOf(latestItem):null);
  const latestRunAt=latestRun?latestRun.runAt:(latestItem?(latestItem.runAt||latestSeenAt):null);
@@ -554,7 +588,7 @@ function render(topic){
   +"- Trends compare equal 6-month windows on real dates, show kept vs filtered per window, and are reported unknown when filter rates differ wildly or samples are too small. API caps mean samples, not a census; similar filter rates do not establish comparable coverage. Trend confidence and sample/coverage are shown per opportunity.\n"
   +"- Evidence chain per opportunity: complaint \u2192 category \u2192 existing products (only incumbents named in complaints) \u2192 pricing MENTIONS extracted from complaint text (complainant-reported, NOT verified vendor pricing) \u2192 dissatisfaction quotes/signals \u2192 product-gap hypothesis \u2192 concrete validation plan. Missing data is labelled unknown, never filled in.\n"
   +"- Multi-label grouping: one complaint can count in several categories; category counts can sum above total complaints.\n"
-  +"- NOT comprehensive market research: competitor section is unverified extraction, not commercial competitor intelligence.\n"
+  +"- NOT comprehensive market research: competitor section is unverified extraction, not commercial competitor intelligence. The competitor research matrix (step 3b) is a blank structure — official website, pricing page, verified price, target customers, reviews and verified date stay blank/UNVERIFIED until manually checked against official sources; nothing is fabricated.\n"
   +"- Competitor names: generic phrases stoplisted, proper-name pattern required; surviving names are UNVERIFIED mentions, not checked against domains/product database.\n"
   +"- Product gaps are HYPOTHESES, never established: even when one complaint names a product and complains about price in the same sentence, that does not establish the complaint is about that product.\n"
   +"- Competitor evidence strength is signal strength from complaint language, NOT the proportion of commercial competitors discovered. Unknown competitor evidence increases uncertainty: competition pulled to neutral, total penalised, confidence capped — empty market never rewarded.\n"
@@ -697,11 +731,26 @@ async function doSearch(recoverOnly,recoveryEntry){
   // Store filtered-out items too, flagged — never scored, but needed so
   // trends can show kept vs filtered per window (filter-bias accounting).
   dropped.forEach(it=>it.filtered=true);
+  const missing=[];if((!recoverOnly||recoverOnly.includes("hn"))&&!sourceStatus.hn.ok)missing.push("hn");if((!recoverOnly||recoverOnly.includes("gh"))&&!sourceStatus.gh.ok)missing.push("gh");
   // Record the run independently of complaint records — even when it
   // returned zero complaints (sources succeeded, nothing usable), so
-  // current-run scope shows empty instead of the previous run. Recovery
-  // merges into the original run record. All-sources-failed is not a run.
-  if(sourcesOk>=1||recoverOnly)recordRun({runId,runAt,topic,dataset:"live",itemCount:recoverOnly?undefined:out.length,keptCount:kept.length,filteredCount:dropped.length,sourceStatus,sourcesOk,attemptAt});
+  // current-run scope shows empty instead of the previous run.
+  // ONLY a source success writes evidence to the run record. A failed
+  // recovery (sourcesOk===0) must NOT update the original run — no
+  // counts, no sourceStatus, no sourcesOk overwrite. It goes to the
+  // separate attempt history instead. Successful recovery merges
+  // additively into the original run.
+  if(sourcesOk>=1){
+   const prevRun=recoverOnly?searchRuns.find(r=>r.runId===runId):null;
+   recordRun({runId,runAt,topic,dataset:"live",
+    itemCount:(prevRun?prevRun.itemCount||0:0)+out.length,
+    keptCount:(prevRun?prevRun.keptCount||0:0)+kept.length,
+    filteredCount:(prevRun?prevRun.filteredCount||0:0)+dropped.length,
+    sourceStatus,sourcesOk:prevRun?Math.max(prevRun.sourcesOk||0,2-missing.length):sourcesOk,attemptAt});
+  }else{
+   recordAttempt({kind:recoverOnly?"recovery":"search",runId,topic,at:attemptAt,missing:missing.slice(),
+    sourceStatus:JSON.parse(JSON.stringify(sourceStatus)),ok:false});
+  }
   const byKey=new Map(data.map(d=>[(d.topic||"")+"|"+normText(d.text),d])); // per-topic dedupe
   let added=0,refreshed=0;kept.concat(dropped).forEach(it=>{const k=(it.topic||topic)+"|"+normText(it.text);if(!normText(it.text))return;
    const prev=byKey.get(k);
@@ -716,13 +765,14 @@ async function doSearch(recoverOnly,recoveryEntry){
    else{byKey.set(k,it);data.push(it);added++}});
   save();
   viewMode="live";localStorage.setItem("of_mode",viewMode);
-  const missing=[];if((!recoverOnly||recoverOnly.includes("hn"))&&!sourceStatus.hn.ok)missing.push("hn");if((!recoverOnly||recoverOnly.includes("gh"))&&!sourceStatus.gh.ok)missing.push("gh");
   const partial=sourcesOk===1&&missing.length===1;
   // A failed recovery retry KEEPS its pending recovery — never clear it and
   // never report complete coverage when a source is still missing.
   let thisRecovery=null;
   if(missing.length&&(sourcesOk>=1||recoverOnly)){
-   thisRecovery={topic,missing,runId,runAt,lastAttemptAt:attemptAt,attempts:((prevRecovery&&prevRecovery.attempts)||0)+(recoverOnly?1:0)};
+   thisRecovery={topic,missing,runId,runAt,lastAttemptAt:attemptAt,attempts:((prevRecovery&&prevRecovery.attempts)||0)+(recoverOnly?1:0),
+    attemptHistory:[...((prevRecovery&&prevRecovery.attemptHistory)||[]),
+     ...(recoverOnly&&sourcesOk===0?[{at:attemptAt,missing:missing.slice(),ok:false}]:[])].slice(-20)};
    pendingRecoveries[recoveryKeyOf(thisRecovery)]=thisRecovery;
   }else if(recoverOnly&&prevRecovery){
    // This entry recovered — remove ONLY it; other pending recoveries stay.
@@ -762,10 +812,10 @@ $("clearBtn").onclick=()=>{if(confirm("Clear ALL saved data — complaints, sear
  // Clear EVERYTHING, in memory and storage — not just complaints/runs:
  // searches (free-search count), repoSignal, coverageSignal, lastQueryAt
  // (duplicate-search guard), pending recoveries, mode/scope, report.
- data=[];searchRuns=[];searches=[];repoSignal={};coverageSignal={};pendingRecoveries={};
+ data=[];searchRuns=[];searchAttempts=[];searches=[];repoSignal={};coverageSignal={};pendingRecoveries={};
  Object.keys(lastQueryAt).forEach(k=>delete lastQueryAt[k]);
  viewMode="live";scopeMode="all";lastReport="";
- ["of_data","of_searches","of_repos","of_coverage","of_recovery","of_recoveries","of_runs","of_mode","of_scope"].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});
+ ["of_data","of_searches","of_repos","of_coverage","of_recovery","of_recoveries","of_runs","of_attempts","of_mode","of_scope"].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});
  save();updateRecoverBtn();$("scopeSel").value="all";$("paste").value="";$("searchInfo").textContent="All saved data cleared — complaints, runs, free-search count, signals and pending recoveries.";
  render("")}};
 $("scopeSel").addEventListener("change",e=>{scopeMode=e.target.value;localStorage.setItem("of_scope",scopeMode);render($("q").value.trim().toLowerCase())});
