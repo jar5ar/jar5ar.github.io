@@ -1,0 +1,151 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Opportunity Finder — Find what people already complain about</title>
+<meta name="description" content="Scan public complaints, group them into real business problems, score demand, competition and monetization, and generate SaaS and app ideas people already want.">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0b1020;color:#eef2ff}
+.wrap{max-width:980px;margin:auto;padding:16px}header{padding:28px 0 10px}h1{font-size:34px;line-height:1.05;margin:0}h1 span{color:#facc15}
+.sub{color:#aab4d6;font-size:17px;line-height:1.45}.card{background:#141b33;border:1px solid #26315c;border-radius:18px;padding:16px;margin:14px 0}
+input,textarea,select{width:100%;padding:14px;border-radius:12px;border:1px solid #33427a;background:#0d1430;color:#fff;font-size:16px}
+button{background:#facc15;color:#111;border:0;padding:14px 18px;border-radius:12px;font-weight:800;font-size:16px;width:100%;margin-top:10px}
+button.ghost{background:#1e2a52;color:#fff}.row{display:grid;grid-template-columns:1fr;gap:10px}@media(min-width:700px){.row{grid-template-columns:1fr 1fr 1fr}.row2{grid-template-columns:2fr 1fr}}
+.stat{font-size:28px;font-weight:900}.label{color:#93a2cf;font-size:13px;text-transform:uppercase;letter-spacing:.06em}
+.badge{display:inline-block;padding:4px 9px;border-radius:999px;background:#26315c;font-size:12px;font-weight:700}.sample{background:#7c2d12;color:#fed7aa}
+.bar{height:10px;background:#26315c;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:#facc15}
+.idea{border-top:1px solid #26315c;padding:14px 0}.small{color:#aab4d6;font-size:14px;line-height:1.45}.price{font-size:30px;font-weight:900}
+a{color:#facc15}footer{color:#7f8bb3;font-size:13px;padding:24px 0;line-height:1.5}.trend-up{color:#4ade80}.trend-down{color:#f87171}.trend-flat{color:#facc15}
+.chip{display:inline-block;margin:4px 4px 0 0;padding:8px 11px;background:#1e2a52;border-radius:999px;cursor:pointer;font-size:14px}
+</style></head><body><div class="wrap">
+<header><div class="badge">🔎 OPPORTUNITY FINDER</div><h1>Find what people <span>already complain about.</span></h1>
+<p class="sub">Paste real complaints from reviews, forums and public discussions. We group them into business problems, score demand / competition / monetization, and turn them into SaaS &amp; app ideas. No fake revenue. No fabricated demand.</p></header>
+
+<section class="card"><label class="label">1 · Search a topic / niche</label>
+<div class="row row2"><input id="q" placeholder="e.g. salons, contractors, landlords, gyms…"><button id="searchBtn" style="margin:0">Search opportunities</button></div>
+<div id="chips"></div><p class="small" id="searchInfo"></p></section>
+
+<section class="card"><label class="label">2 · Add complaints (one per line)</label>
+<textarea id="paste" rows="6" placeholder="Paste complaints you found in public reviews / forums, one per line…"></textarea>
+<div class="row"><button id="addBtn">Add &amp; analyze</button><button class="ghost" id="sampleBtn">Load sample dataset</button><button class="ghost" id="clearBtn">Clear my data</button></div>
+<p class="small">Sample data is clearly labelled <span class="badge sample">SAMPLE</span> and is only for trying the tool. Your pasted complaints stay in your browser (localStorage).</p></section>
+
+<section class="row" id="dash"></section>
+<section class="card"><h2 style="margin-top:0">🏆 Opportunity dashboard</h2><div id="results"><p class="small">Load the sample dataset or paste complaints to see scored opportunities.</p></div>
+<button class="ghost" id="copyBtn">Copy research report</button></section>
+
+<section class="card"><h2 style="margin-top:0">Pricing</h2><div class="row">
+<div><div class="label">Free</div><div class="price">$0</div><p class="small">3 opportunity searches / month<br>Complaint grouping &amp; scoring</p></div>
+<div><div class="label">Pro</div><div class="price">$29/mo</div><p class="small">Unlimited searches<br>Opportunity alerts &amp; trend tracking</p></div>
+<div><div class="label">Business</div><div class="price">$79/mo</div><p class="small">Team workspace<br>Premium research reports included</p></div></div>
+<p class="small">One-off research reports: <b>$49–$199</b>. Checkout coming soon — no charging yet.</p></section>
+
+<footer>Opportunity Finder · Scores are estimates from the complaints you provide, not guarantees. Always verify demand by talking to real customers before building. · Searchable topic pages: <span id="seo"></span></footer>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const THEMES=[
+["No-shows & cancellations",["no-show","no show","cancel","didn't show","ghosted","late cancellation"]],
+["Chasing payments & invoices",["invoice","paid late","chasing payment","unpaid","billing","collect"]],
+["Scheduling & reminders",["schedul","appointment","reminder","booking","calendar","reschedul"]],
+["Too expensive / price hikes",["expensive","price hike","raised prices","costs too much","overpriced","subscription fee"]],
+["Bad support / no reply",["support","no reply","never respond","customer service","ignored","can't reach"]],
+["Manual work & spreadsheets",["spreadsheet","manual","copy paste","by hand","paperwork","excel"]],
+["Finding customers / reviews",["reviews","leads","new customers","marketing","google ranking","referrals"]],
+["Staff, hiring & turnover",["hiring","staff quit","turnover","employees","short staffed","training"]],
+["Inventory & stock-outs",["inventory","out of stock","stock","supplies","ordering"]],
+["Slow, buggy software",["slow","bug","crashes","freezes","doesn't work","broken","glitch"]],
+["Follow-up & repeat customers",["follow up","follow-up","repeat","come back","overdue","win back","retention"]],
+["Quotes & estimates",["quote","estimate","bid","proposal","pricing job"]]
+];
+const SAMPLE=[
+["salons","Clients no-show and we lose the whole slot, reminders in our booking app don't work",2],
+["salons","No show after no show, I wish it charged a deposit automatically",5],
+["salons","Scheduling is a mess, double bookings every week",9],
+["salons","Our salon software raised prices again, expensive for a small shop",14],
+["salons","Customers forget appointments, reminder texts cost extra",20],
+["salons","I do follow up by hand in a spreadsheet to get clients to come back",30],
+["salons","Support never respond when booking breaks on Saturday",40],
+["contractors","Chasing payment on invoices for 60 days, unpaid jobs kill cash flow",3],
+["contractors","Writing quotes and estimates by hand takes my whole evening",6],
+["contractors","Customers cancel jobs last minute after I bought materials",11],
+["contractors","Manual paperwork and spreadsheets for every job",18],
+["contractors","Estimate software is expensive and support is useless",26],
+["contractors","Hard finding new customers, reviews are everything and I forget to ask",35],
+["landlords","Rent paid late every month, chasing payment by text",4],
+["landlords","Maintenance requests get lost, tenants say no reply",8],
+["landlords","Spreadsheet for rent, repairs, leases — manual everything",16],
+["landlords","Property software subscription fee keeps going up, overpriced",24],
+["gyms","Members cancel and ghosted us, no follow up system",7],
+["gyms","Class scheduling app is slow and crashes at peak time",12],
+["gyms","Finding new customers is brutal, marketing eats the budget",22],
+["gyms","Staff quit constantly, hiring and training never ends",33],
+["restaurants","No-show reservations on Friday night, empty tables",5],
+["restaurants","Inventory counts by hand, out of stock on weekends",15],
+["restaurants","Delivery app fees expensive, billing is a black box",28]
+].map(x=>({topic:x[0],text:x[1],daysAgo:x[2],sample:true,ts:Date.now()-x[2]*864e5}));
+let data=JSON.parse(localStorage.getItem("of_data")||"[]");
+let searches=JSON.parse(localStorage.getItem("of_searches")||"[]");
+const save=()=>{localStorage.setItem("of_data",JSON.stringify(data));localStorage.setItem("of_searches",JSON.stringify(searches))};
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function group(items){
+ const groups={};
+ items.forEach(it=>{let hit="Other recurring problems";for(const [name,keys] of THEMES){if(keys.some(k=>it.text.toLowerCase().includes(k))){hit=name;break}}
+  (groups[hit]=groups[hit]||[]).push(it)});
+ return Object.entries(groups).map(([name,items])=>({name,items,...score(name,items)})).sort((a,b)=>b.total-a.total);
+}
+function score(name,items){
+ const txt=items.map(i=>i.text.toLowerCase()).join(" ");
+ const pain=(txt.match(/hate|kill|brutal|mess|never|always|lose|lost|waste|frustrat/g)||[]).length;
+ const money=(txt.match(/pay|paid|invoice|price|cost|expensive|fee|rent|deposit|revenue|cash/g)||[]).length;
+ const demand=Math.min(100,items.length*16+pain*7+10);
+ const competition=Math.max(10,Math.min(95,70-items.length*4+(txt.includes("software")||txt.includes("app")?18:0)));
+ const monetization=Math.min(100,30+money*12+items.length*5);
+ const recent=items.filter(i=>Date.now()-i.ts<14*864e5).length, older=items.length-recent;
+ const trend=recent>older?"▲ Rising":recent<older?"▼ Cooling":"● Steady";
+ const total=Math.round(demand*.45+(100-competition)*.25+monetization*.30);
+ return{demand,competition,monetization,trend,total};
+}
+function idea(g,topic){
+ const who=topic||"small businesses";
+ return {title:g.name+" fixer for "+who,
+  pitch:"A simple tool that attacks “"+g.name.toLowerCase()+"” for "+who+" — built from "+g.items.length+" real complaint"+(g.items.length>1?"s":"")+" in your data.",
+  mvp:"MVP: import list → automatic alerts/reminders → one-tap action → weekly report. Charge less than the bloated tools they complain about.",
+  price:g.monetization>65?"Test $29/mo (people already mention money here)":"Test $19–$29/mo, validate willingness to pay first"};
+}
+let lastReport="";
+function render(topic){
+ const items=topic?data.filter(d=>d.topic.includes(topic)||d.text.toLowerCase().includes(topic)):data;
+ const groups=group(items);
+ $("dash").innerHTML=[["Complaints analyzed",items.length],["Problem groups",groups.length],["Top score",groups[0]?groups[0].total+"/100":"—"]]
+  .map(x=>`<div class="card"><div class="stat">${x[1]}</div><div class="label">${x[0]}</div></div>`).join("");
+ if(!items.length){$("results").innerHTML='<p class="small">No complaints for that topic yet. Paste some above or load the sample dataset.</p>';return}
+ lastReport="OPPORTUNITY REPORT"+(topic?" — "+topic:"")+"\n";
+ $("results").innerHTML=groups.map(g=>{const id=idea(g,topic);
+  lastReport+=`\n${g.name} — score ${g.total}/100, trend ${g.trend}, ${g.items.length} complaints\nIdea: ${id.title}. ${id.pitch} ${id.price}\n`;
+  return `<div class="idea"><b>${esc(g.name)}</b> <span class="badge">${g.total}/100</span>
+  <span class="${g.trend.includes("▲")?"trend-up":g.trend.includes("▼")?"trend-down":"trend-flat"}"><b>${g.trend}</b></span>
+  ${g.items.some(i=>i.sample)?'<span class="badge sample">SAMPLE</span>':''}
+  <p class="small">${g.items.length} complaint(s) · Demand ${g.demand} · Competition ${g.competition} (lower = emptier) · Monetization ${g.monetization}</p>
+  <div class="bar"><i style="width:${g.total}%"></i></div>
+  <p><b>💡 ${esc(id.title)}</b><br><span class="small">${esc(id.pitch)}<br>${esc(id.mvp)}<br><b>${esc(id.price)}</b></span></p>
+  <p class="small">“${esc(g.items[0].text)}”</p></div>`}).join("");
+ const topics=[...new Set(data.map(d=>d.topic))];
+ $("seo").innerHTML=topics.map(t=>`<a href="?q=${encodeURIComponent(t)}">${esc(t)} opportunities</a>`).join(" · ");
+ $("chips").innerHTML=topics.map(t=>`<span class="chip" onclick="document.getElementById('q').value='${esc(t)}';doSearch()">${esc(t)}</span>`).join("");
+}
+function doSearch(){
+ const topic=$("q").value.trim().toLowerCase();
+ const month=new Date().toISOString().slice(0,7);
+ searches=searches.filter(s=>s.startsWith(month));searches.push(month+"|"+topic);save();
+ $("searchInfo").textContent="Free plan: "+searches.length+" of 3 searches used this month."+(searches.length>3?" You're over the free limit — Pro ($29/mo) unlocks unlimited. (Demo: still showing results.)":"");
+ render(topic);
+}
+$("searchBtn").onclick=doSearch;
+$("addBtn").onclick=()=>{const topic=($("q").value.trim().toLowerCase()||"general");
+ const lines=$("paste").value.split("\n").map(s=>s.trim()).filter(Boolean);
+ if(!lines.length){alert("Paste at least one complaint, one per line.");return}
+ lines.forEach(text=>data.push({topic,text,sample:false,ts:Date.now()}));save();$("paste").value="";render(topic==="general"?"":topic)};
+$("sampleBtn").onclick=()=>{data=data.filter(d=>!d.sample).concat(SAMPLE);save();render("")};
+$("clearBtn").onclick=()=>{if(confirm("Clear all saved complaints?")){data=[];save();render("")}};
+$("copyBtn").onclick=async()=>{try{await navigator.clipboard.writeText(lastReport||"No report yet");alert("Report copied")}catch(e){alert(lastReport||"No report yet")}};
+const startQ=new URLSearchParams(location.search).get("q")||"";if(startQ)$("q").value=startQ;
+render(startQ.toLowerCase());
+</script></body></html>
