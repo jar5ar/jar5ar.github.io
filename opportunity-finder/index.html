@@ -17,7 +17,7 @@ button.ghost{background:#1e2a52;color:#fff}.row{display:grid;grid-template-colum
 a{color:#facc15}footer{color:#7f8bb3;font-size:13px;padding:24px 0;line-height:1.5}.trend-up{color:#4ade80}.trend-down{color:#f87171}.trend-flat{color:#facc15}.trend-unknown{color:#93a2cf}
 .toggle{display:flex;gap:8px;flex-wrap:wrap}.toggle button{width:auto;margin:0;background:#1e2a52;color:#fff}.toggle button.on{background:#facc15;color:#111}button:disabled{opacity:.55}.chip{display:inline-block;margin:4px 4px 0 0;padding:8px 11px;background:#1e2a52;border-radius:999px;cursor:pointer;font-size:14px;border:0;color:#fff;width:auto}
 </style></head><body><div class="wrap">
-<header><div class="badge">🔎 OPPORTUNITY FINDER V4</div><h1>Find what people <span>already complain about.</span></h1>
+<header><div class="badge">🔎 OPPORTUNITY FINDER V5</div><h1>Find what people <span>already complain about.</span></h1>
 <p class="sub">Search scans real public discussions (Hacker News + GitHub issues, free public APIs). We group complaints into business problems, score them with a transparent heuristic, and turn them into SaaS &amp; app ideas. No fake revenue. No fabricated demand.</p></header>
 
 <section class="card"><label class="label">1 · Search a topic / niche (live internet search)</label>
@@ -38,7 +38,7 @@ a{color:#facc15}footer{color:#7f8bb3;font-size:13px;padding:24px 0;line-height:1
 <p class="small" id="datasetInfo"></p></section>
 <section class="row" id="dash"></section>
 <section class="card"><h2 style="margin-top:0">🏆 Opportunity dashboard</h2>
-<p class="small"><b>How scoring works (heuristic estimate, not market intelligence):</b> Demand = filtered complaint count + real engagement (HN points / GitHub comments). Competition = several weak signals combined — existing-tool mentions, incumbent language (“we use…”, “switched from…”), price complaints about current tools, saturation language, and GitHub repo count capped as one small signal only. Monetization = money language in complaints. Live items without complaint language are filtered out before scoring (count shown). Always verify by talking to real customers.</p>
+<p class="small"><b>How scoring works (heuristic estimate, not market intelligence):</b> Demand = <b>unique</b> filtered complaints (duplicates removed, diminishing log returns) + capped real engagement (HN points / GitHub comments). Competition = several weak signals combined — existing-tool mentions, incumbent language (“we use…”, “switched from…”), price complaints about current tools, saturation language, and GitHub repo count capped as one small signal only. Monetization = how many <b>distinct complaints</b> mention money — repeating “expensive invoice” 100 times in one complaint counts once, same as saying it once. Live items without complaint language are filtered out before scoring (kept vs filtered shown per trend window). Always verify by talking to real customers.</p>
 <div id="results"><p class="small">Search a topic, load the sample dataset, or paste complaints to see scored opportunities.</p></div>
 <button class="ghost" id="copyBtn">Copy research report</button></section>
 
@@ -120,30 +120,54 @@ function complaintCheck(it){
 }
 const save=()=>{try{localStorage.setItem("of_data",JSON.stringify(data.slice(-500)));localStorage.setItem("of_searches",JSON.stringify(searches));localStorage.setItem("of_repos",JSON.stringify(repoSignal))}catch(e){}};
 const stripHtml=s=>{const d=document.createElement("div");d.innerHTML=String(s||"");return (d.textContent||"").replace(/\s+/g," ").trim()};
-function group(items,topic){
+const normText=t=>String(t||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+// Unique-complaint counting: exact/near-exact duplicates (same normalized
+// text) count ONCE, keeping the highest-engagement copy. Copy-pasting the
+// same complaint 50 times cannot inflate any score.
+function uniqueComplaints(items){
+ const byKey=new Map();
+ items.forEach(it=>{const k=normText(it.text);if(!k)return;
+  const prev=byKey.get(k);
+  if(!prev||(it.engagement||0)>(prev.engagement||0))byKey.set(k,it)});
+ return[...byKey.values()];
+}
+function labelsFor(it){
+ const t=it.text.toLowerCase();
+ const hits=THEMES.filter(([name,keys])=>keys.some(k=>t.includes(k))).map(([name])=>name);
+ return hits.length?hits:["Other recurring problems"];
+}
+function group(items,topic,filteredItems){
  // Multi-label: one complaint can belong to several problem categories
  // (e.g. no-shows AND expensive software). Category counts can therefore
  // sum to more than the total number of complaints — that is expected.
- const groups={};
- items.forEach(it=>{
-  const t=it.text.toLowerCase();
-  let hits=THEMES.filter(([name,keys])=>keys.some(k=>t.includes(k))).map(([name])=>name);
-  if(!hits.length)hits=["Other recurring problems"];
-  it._labels=hits;
-  hits.forEach(hit=>(groups[hit]=groups[hit]||[]).push(it));
+ // Filtered-out items are theme-matched too (never scored) so each trend
+ // can show kept vs filtered per window.
+ const groups={},filteredGroups={};
+ uniqueComplaints(items).forEach(it=>{
+  it._labels=labelsFor(it);
+  it._labels.forEach(hit=>(groups[hit]=groups[hit]||[]).push(it));
+ });
+ uniqueComplaints(filteredItems||[]).forEach(it=>{
+  labelsFor(it).forEach(hit=>(filteredGroups[hit]=filteredGroups[hit]||[]).push(it));
  });
  return Object.entries(groups).map(([name,items])=>({name,items,
   overlap:items.filter(i=>(i._labels||[]).length>1).length,
-  ...score(name,items,topic)})).sort((a,b)=>b.total-a.total);
+  ...score(name,items,topic,filteredGroups[name]||[])})).sort((a,b)=>b.total-a.total);
 }
-function score(name,items,topic){
- const txt=items.map(i=>i.text.toLowerCase()).join(" ");
- const pain=(txt.match(/hate|kill|brutal|mess|never|always|lose|lost|waste|frustrat|annoying|terrible/g)||[]).length;
- const money=(txt.match(/pay|paid|invoice|price|cost|expensive|fee|rent|deposit|revenue|cash|charge/g)||[]).length;
- const engagement=items.reduce((a,i)=>a+(i.engagement||0),0);
- const demand=Math.min(100,Math.round(items.length*10+pain*5+Math.min(30,Math.log10(engagement+1)*15)+8));
+function score(name,items,topic,filteredItems){
+ // Anti-inflation: items are already unique complaints. Keyword signals
+ // count DISTINCT COMPLAINTS containing the signal (a word repeated 100x
+ // in one complaint counts once), and volume uses diminishing log returns,
+ // so stuffing keywords or duplicating complaints cannot inflate scores.
+ const n=Math.max(1,items.length);
+ const countWith=re=>items.filter(i=>re.test(i.text.toLowerCase())).length;
+ const painComplaints=countWith(/hate|kill|brutal|mess|never|always|lose|lost|waste|frustrat|annoying|terrible/);
+ const moneyComplaints=countWith(/pay|paid|invoice|price|cost|expensive|fee|rent|deposit|revenue|cash|charge/);
+ // Engagement capped per complaint so one viral post cannot dominate.
+ const engagement=items.reduce((a,i)=>a+Math.min(50,i.engagement||0),0);
+ const demand=Math.min(100,Math.round(8+22*Math.log2(1+items.length)+10*(painComplaints/n)+Math.min(15,Math.log10(engagement+1)*7.5)));
  // Competition: multiple weak heuristic signals; repo count is capped small.
- const frac=re=>items.filter(i=>re.test(i.text.toLowerCase())).length/Math.max(1,items.length);
+ const frac=re=>countWith(re)/n;
  const toolMentions=frac(/\b(software|app|tool|platform|system)\b/);
  const incumbent=frac(/\b(we use|i use|our current|currently use|switched|switching|signed up|subscription)\b/);
  const pricePain=frac(/\b(expensive|overpriced|price hike|raised prices|subscription fee|fees)\b/);
@@ -153,27 +177,42 @@ function score(name,items,topic){
  let competition=Math.round(18+toolMentions*26+incumbent*24+pricePain*14+saturation*12+repoPts);
  competition=Math.max(5,Math.min(95,competition));
  const compNote="tool mentions "+Math.round(toolMentions*100)+"% · incumbent language "+Math.round(incumbent*100)+"% · price-of-current-tool "+Math.round(pricePain*100)+"%"+(typeof repos==="number"?" · GitHub repos "+repos+" (weak, capped)":" · no repo signal");
- const monetization=Math.min(100,28+money*10+items.length*4);
+ const monetization=Math.min(100,Math.round(20+45*(moneyComplaints/n)+18*Math.log2(1+moneyComplaints)));
  const dated=items.filter(i=>typeof i.ts==="number"&&i.ts>0);
  let trend,trendNote;
  // Equal windows only: last 6 months vs the prior 6 months. Older/future
  // items are excluded from the trend (not lumped into an unlimited past).
+ // Filter accounting: kept vs filtered-out is tracked PER WINDOW. If the
+ // filter threw out a wildly different share in one window, a "rise" could
+ // just mean the older window lost more items to the filter — so the trend
+ // is reported unknown instead of misleading.
  const now=Date.now(),W=180*864e5;
- const recent=dated.filter(i=>i.ts>=now-W&&i.ts<=now).length;
- const prior=dated.filter(i=>i.ts>=now-2*W&&i.ts<now-W).length;
+ const inWin=(i,a,b)=>typeof i.ts==="number"&&i.ts>=a&&i.ts<b;
+ const recent=dated.filter(i=>inWin(i,now-W,now+1)).length;
+ const prior=dated.filter(i=>inWin(i,now-2*W,now-W)).length;
  const excluded=dated.length-recent-prior;
- const biasNote=items.some(i=>i.source==="live")?" ⚠ API caps/sorting can bias this: live search samples the newest results per 6-month window (HN/GitHub limits), it is not a census of all complaints":"";
- if(recent+prior<6||prior<2){trend="? Trend unknown";trendNote="need 6+ dated complaints across the last 12 months (2+ in prior 6mo) — have "+recent+" recent / "+prior+" prior"+(excluded?", "+excluded+" outside 12mo excluded":"")+biasNote}
+ const fDated=(filteredItems||[]).filter(i=>typeof i.ts==="number"&&i.ts>0);
+ const recentF=fDated.filter(i=>inWin(i,now-W,now+1)).length;
+ const priorF=fDated.filter(i=>inWin(i,now-2*W,now-W)).length;
+ const rate=(k,f)=>(k+f)>0?f/(k+f):0;
+ const recentRate=rate(recent,recentF),priorRate=rate(prior,priorF);
+ const sampledRecent=recent+recentF,sampledPrior=prior+priorF;
+ const filterNote="kept vs filtered — last 6mo: "+recent+" kept / "+recentF+" filtered ("+Math.round(recentRate*100)+"% filtered); prior 6mo: "+prior+" kept / "+priorF+" filtered ("+Math.round(priorRate*100)+"% filtered)";
+ const biasNote=items.some(i=>i.source==="live")?" ⚠ API caps/sorting can still bias this: live search samples the newest results per 6-month window (HN/GitHub limits), it is not a census of all complaints":"";
+ if(sampledRecent>=4&&sampledPrior>=4&&Math.abs(recentRate-priorRate)>0.35){
+  trend="? Trend unknown";
+  trendNote="filter rates differ wildly between windows, so kept counts are not comparable — "+filterNote+biasNote;
+ }else if(recent+prior<6||prior<2){trend="? Trend unknown";trendNote="need 6+ dated complaints across the last 12 months (2+ in prior 6mo) — have "+recent+" recent / "+prior+" prior"+(excluded?", "+excluded+" outside 12mo excluded":"")+"; "+filterNote+biasNote}
  else{trend=recent>prior*1.3?"▲ Rising":recent<prior*0.7?"▼ Cooling":"● Steady";
-  trendNote=recent+" in last 6 months vs "+prior+" in prior 6 months (equal windows, real dates)"+(excluded?"; "+excluded+" older excluded":"")+biasNote}
+  trendNote=recent+" in last 6 months vs "+prior+" in prior 6 months (equal windows, real dates)"+(excluded?"; "+excluded+" older excluded":"")+"; "+filterNote+biasNote}
  const total=Math.round(demand*.45+(100-competition)*.25+monetization*.30);
- return{demand,competition,compNote,monetization,trend,trendNote,total,engagement};
+ return{demand,competition,compNote,monetization,trend,trendNote,total,engagement,recent,prior,recentF,priorF};
 }
 const IDEA_PLAYBOOK={
 "No-shows & cancellations":{product:"DepositGuard",pitch:"Automatic booking deposits + smart reminders that charge the card only when a client no-shows, with a waitlist that refills cancelled slots in minutes.",mvp:"MVP: booking-page deposit hold (Stripe) → SMS/email reminder ladder → one-tap no-show charge → waitlist auto-fill text blast.",price:"Test $29/mo + keep it cheaper than one lost slot; salons/clinics already lose that weekly."},
 "Chasing payments & invoices":{product:"PaidFast",pitch:"Invoice autopilot that sends polite escalating reminders, adds late fees automatically, and puts a pay-by-card link in every text until the money lands.",mvp:"MVP: invoice import → reminder schedule (day 1/7/14/30) → card/ACH pay link → paid/unpaid dashboard + cash-flow forecast.",price:"Test $29/mo — one recovered invoice pays for a year."},
-"Scheduling & reminders":{product:"BookedSolid",pitch:"Dead-simple scheduling with double-booking protection and free reminder texts, built for shops that found the big platforms bloated.",mvp:"MVP: calendar + online booking page → conflict lock → free SMS reminders → reschedule link clients use themselves.",price:"Test $19/mo flat, reminders included — undercuts per-text add-on pricing."},
-"Too expensive / price hikes":{product:"SwitchSaver",pitch:"A lean replacement for the bloated incumbent: only the 20% of features people actually use, flat price locked for 12 months, free data migration.",mvp:"MVP: import from incumbent CSV → core workflow only → price-lock guarantee page → migration concierge for first 50 switchers.",price:"Test $19–$29/mo flat, price-locked — sell the hike they just got as the reason to switch."},
+"Scheduling & reminders":{product:"BookedSolid",pitch:"Dead-simple scheduling with double-booking protection and reminder texts included up to a monthly limit, built for shops that found the big platforms bloated. SMS costs money per message, so the plan includes a text allowance instead of pretending texts are free.",mvp:"MVP: calendar + online booking page → conflict lock → email reminders (near-zero cost) + SMS reminders within an included monthly allowance → reschedule link clients use themselves.",price:"Test $19/mo flat including e.g. 300 reminder texts/mo, then per-text overage — honest margin: budget roughly $0.01/text in messaging costs, so unlimited texting would eat the plan."},
+"Too expensive / price hikes":{product:"SwitchSaver",pitch:"A lean replacement for the bloated incumbent: only the 20% of features people actually use, flat price locked for 12 months, guided data migration.",mvp:"MVP: import from incumbent CSV → core workflow only → price-lock guarantee page → migration concierge for first 50 switchers.",price:"Test $19–$29/mo flat, price-locked — sell the hike they just got as the reason to switch."},
 "Bad support / no reply":{product:"ReplyRadar",pitch:"Shared inbox that flags any customer message unanswered after 1 hour and escalates it, so nobody falls through the cracks on a busy Saturday.",mvp:"MVP: connect email/SMS → unanswered-age alerts → assign owner → response-time report.",price:"Test $29/mo per location; pitch saved reviews, not software."},
 "Manual work & spreadsheets":{product:"SheetToSystem",pitch:"Turns their exact spreadsheet into a simple app: same columns, but with automatic reminders, totals, and phone access — no retraining.",mvp:"MVP: upload spreadsheet → auto-generated forms/list → due-date alerts → weekly summary email.",price:"Test $19/mo; migration done-for-you for the first cohort."},
 "Finding customers / reviews":{product:"ReviewEngine",pitch:"Automatic review requests after every job/appointment, with unhappy customers routed to a private feedback form before they post publicly.",mvp:"MVP: job-complete trigger → SMS review ask → 4-5★ to Google, 1-3★ to private form → review count dashboard.",price:"Test $29/mo; one extra customer a month covers it."},
@@ -184,8 +223,29 @@ const IDEA_PLAYBOOK={
 "Quotes & estimates":{product:"QuoteInMinutes",pitch:"Phone-first quoting: pick line items, photos attached, customer e-signs and pays a deposit from the same link — quote done before leaving the driveway.",mvp:"MVP: price-book templates → photo attachments → sign + deposit link → follow-up nudge if unopened in 48h.",price:"Test $29/mo; sell evenings back, not features."},
 "Other recurring problems":{product:"PainPoint Pilot",pitch:"Concierge pilot: interview 5 complainers, hand-build the smallest fix for this exact problem, charge only if it saves them time weekly.",mvp:"MVP: 5 customer interviews → manual/concierge version → measure time saved → automate only what repeats.",price:"Test $19–$29/mo after pilot proof; do not build before interviews."}
 };
+const INDUSTRY_PROFILES=[
+ [/salon|barber|spa|nail|beauty|hair/,{label:"salons & barbers",customers:"clients",unit:"stylist chairs and service menu",workflow:"appointment book",context:"an empty chair is revenue that can never be resold"}],
+ [/contractor|construction|plumb|electric|hvac|roof|remodel|builder/,{label:"contractors & trades",customers:"homeowners",unit:"crews and job sites",workflow:"job schedule",context:"a stalled job ties up crew, materials and cash"}],
+ [/landlord|property|rental|tenant|leasing/,{label:"landlords & property managers",customers:"tenants",unit:"units and rent roll",workflow:"rent and maintenance queue",context:"late rent hits mortgage cash flow directly"}],
+ [/gym|fitness|yoga|pilates|crossfit|trainer/,{label:"gyms & fitness studios",customers:"members",unit:"classes and trainers",workflow:"class schedule",context:"a cancelled member rarely comes back"}],
+ [/restaurant|cafe|coffee|bakery|food truck|diner/,{label:"restaurants & cafes",customers:"guests",unit:"tables and reservation book",workflow:"reservation and waitlist flow",context:"an empty Friday-night table is gone forever"}],
+ [/clinic|dental|dentist|medical|doctor|vet|therapy|chiro/,{label:"clinics & practices",customers:"patients",unit:"providers and treatment rooms",workflow:"patient appointment book",context:"a no-show wastes scarce provider time"}],
+ [/auto|mechanic|car repair|tire|detailing/,{label:"auto repair shops",customers:"car owners",unit:"bays and technicians",workflow:"repair-order board",context:"a car sitting in a bay blocks the next paying job"}],
+ [/cleaning|maid|janitorial/,{label:"cleaning companies",customers:"clients",unit:"cleaners and routes",workflow:"recurring-clean schedule",context:"a cancelled clean leaves a paid cleaner idle"}],
+ [/lawn|landscap|yard|tree|pool service/,{label:"lawn & outdoor services",customers:"homeowners",unit:"crews and routes",workflow:"seasonal service schedule",context:"route gaps burn fuel and crew hours"}],
+ [/real estate|realtor|broker/,{label:"real estate teams",customers:"buyers and sellers",unit:"listings and agents",workflow:"deal pipeline",context:"a slow follow-up loses the listing to a faster agent"}],
+ [/ecommerce|e-commerce|shopify|online store|etsy|amazon seller/,{label:"online stores",customers:"shoppers",unit:"products and orders",workflow:"order and returns flow",context:"an abandoned cart is ad spend wasted"}],
+ [/agency|freelanc|consult|marketing firm/,{label:"agencies & freelancers",customers:"clients",unit:"projects and retainers",workflow:"client delivery pipeline",context:"late client payment is the whole payroll"}]
+];
+function industryFor(topic){
+ const t=(topic||"").toLowerCase();
+ for(const[re,prof]of INDUSTRY_PROFILES)if(re.test(t))return prof;
+ const label=t?t:"small businesses";
+ return{label,customers:"customers",unit:"team and services",workflow:"day-to-day workflow",context:"every lost "+(t?t+" ":"")+"customer is revenue a competitor picks up"};
+}
 function idea(g,topic){
  const who=topic||"small businesses";
+ const ind=industryFor(topic);
  const play=IDEA_PLAYBOOK[g.name]||IDEA_PLAYBOOK["Other recurring problems"];
  const txt=g.items.map(i=>i.text.toLowerCase()).join(" ");
  const signals=[];
@@ -197,10 +257,12 @@ function idea(g,topic){
  if(/never respond|no reply|ignored|support/.test(txt))signals.push("support silence named");
  if(/unpaid|paid late|chasing/.test(txt))signals.push("late payment named");
  const evidence=g.items.length+" complaint(s)"+(g.overlap?", "+g.overlap+" also tagged other problems":"")+(signals.length?"; signals: "+signals.join(", "):"");
- return {title:play.product+" — "+g.name.toLowerCase()+" for "+who,
-  pitch:play.pitch+" Built from "+evidence+".",
-  mvp:play.mvp,
-  price:(g.monetization>65?"Money language is strong here. ":"")+play.price};
+ const smsNote=/sms|text/i.test(play.pitch+" "+play.mvp)
+  ?" Messaging costs apply: SMS is not free — include a monthly text allowance in the plan, charge overage per text, and default to email/push where possible to protect margin.":"";
+ return {title:play.product+" for "+ind.label+" — "+g.name.toLowerCase(),
+  pitch:"Built for "+ind.label+": "+play.pitch+" Tailored to how "+ind.label+" actually work — their "+ind.customers+", their "+ind.unit+", their "+ind.workflow+" — because "+ind.context+". Built from "+evidence+" in the \u201c"+who+"\u201d search.",
+  mvp:play.mvp+" Industry setup: import the "+ind.customers+" list, configure "+ind.unit+", and wire it into the "+ind.workflow+" on day one — no generic dashboard.",
+  price:(g.monetization>65?"Money language is strong here. ":"")+play.price+smsNote};
 }
 let lastReport="";
 function render(topic){
@@ -209,17 +271,21 @@ function render(topic){
  const inDataset=data.filter(d=>datasetOf(d)===viewMode);
  const scoped=topic?inDataset.filter(d=>d.topic.includes(topic)||d.text.toLowerCase().includes(topic)):inDataset;
  const checked=scoped.map(d=>({d,c:complaintCheck(d)}));
- const items=checked.filter(x=>x.c.ok).map(x=>x.d);
- const filteredOut=checked.length-items.length;
+ const keptRaw=checked.filter(x=>x.c.ok&&!x.d.filtered).map(x=>x.d);
+ const filteredItems=checked.filter(x=>!(x.c.ok&&!x.d.filtered)).map(x=>x.d);
+ const items=uniqueComplaints(keptRaw);
+ const dupesRemoved=keptRaw.length-items.length;
+ const filteredOut=filteredItems.length;
  $("datasetInfo").innerHTML="<b>"+esc(DATASET_LABEL[viewMode])+"</b> — sample, live and pasted data are scored separately, never combined. <b>Multi-label grouping:</b> one complaint can count in several problem categories, so category counts can sum to more than the total complaints."
-  +(filteredOut?" <b>"+filteredOut+" live item(s) filtered out</b> (no complaint language / GitHub issue without business demand signal) — excluded from scores.":"");
- const groups=group(items,topic);
- $("dash").innerHTML=[["Complaints analyzed ("+viewMode+")",items.length],["Filtered out (not complaints)",filteredOut],["Top heuristic score",groups[0]?groups[0].total+"/100":"—"]]
+  +(filteredOut?" <b>"+filteredOut+" live item(s) filtered out</b> (no complaint language / GitHub issue without business demand signal) — excluded from scores, but counted per trend window so filter bias is visible.":"")
+  +(dupesRemoved?" <b>"+dupesRemoved+" duplicate complaint(s) removed</b> — duplicates count once.":"");
+ const groups=group(items,topic,filteredItems);
+ $("dash").innerHTML=[["Unique complaints analyzed ("+viewMode+")",items.length],["Filtered out (not complaints)",filteredOut],["Top heuristic score",groups[0]?groups[0].total+"/100":"—"]]
   .map(x=>'<div class="card"><div class="stat">'+esc(x[1])+'</div><div class="label">'+esc(x[0])+'</div></div>').join("");
  const topics=[...new Set(data.map(d=>d.topic).filter(Boolean))];
  $("chips").innerHTML=topics.map(t=>'<button type="button" class="chip" data-topic="'+esc(t)+'">'+esc(t)+'</button>').join("");
  if(!items.length){$("results").innerHTML='<p class="small">No '+(viewMode==="sample"?"sample":viewMode==="mine"?"pasted":"live complaint")+' data for that topic in this dataset. '+(viewMode==="live"?"Search it live above, or switch dataset tabs — datasets are never mixed.":"Switch dataset tabs above — datasets are never mixed.")+'</p>';lastReport="";return}
- lastReport="OPPORTUNITY REPORT"+(topic?" — "+topic:"")+"\nDataset: "+DATASET_LABEL[viewMode]+" (never mixed)\nMulti-label grouping: one complaint can count in several categories; category counts can sum above total complaints. Trend counts can be biased by API caps/sorting (newest sampled per window, not a census).\nGenerated: "+new Date().toISOString().slice(0,10)+"\nHeuristic scores, not verified market data. Filtered out before scoring: "+filteredOut+" item(s) without complaint language.\n";
+ lastReport="OPPORTUNITY REPORT"+(topic?" — "+topic:"")+"\nDataset: "+DATASET_LABEL[viewMode]+" (never mixed)\nMulti-label grouping: one complaint can count in several categories; category counts can sum above total complaints. Trend counts can be biased by API caps/sorting (newest sampled per window, not a census); kept vs filtered per window is shown with each trend, and trends are unknown when filter rates differ wildly. Scores count unique complaints only; repeated keywords in one complaint count once.\nGenerated: "+new Date().toISOString().slice(0,10)+"\nHeuristic scores, not verified market data. Filtered out before scoring: "+filteredOut+" item(s) without complaint language. Duplicates removed: "+dupesRemoved+".\n";
  $("results").innerHTML=groups.map(g=>{const id=idea(g,topic);
   lastReport+="\n"+g.name+" — heuristic score "+g.total+"/100 (demand "+g.demand+", competition "+g.competition+" ["+g.compNote+"], monetization "+g.monetization+"), "+g.trend+" ("+g.trendNote+"), "+g.items.length+" complaints"+(g.overlap?" ("+g.overlap+" multi-labelled)":"")+"\nIdea: "+id.title+". "+id.pitch+" "+id.mvp+" "+id.price+"\nSources:\n"
    +g.items.slice(0,5).map(i=>{const dt=typeof i.ts==="number"?new Date(i.ts).toISOString().slice(0,10):"date unknown";
@@ -241,7 +307,7 @@ $("chips").addEventListener("click",e=>{const b=e.target.closest("[data-topic]")
 function monthKey(){return new Date().toISOString().slice(0,7)}
 function searchesThisMonth(){return new Set(searches.filter(s=>s.startsWith(monthKey())).map(s=>s.split("|")[1])).size}
 async function fetchLive(topic){
- const out=[];const notes=[];
+ const out=[];const notes=[];let hnOk=false,ghOk=false;
  // Trend-bias mitigation: query each 6-month window separately, newest
  // first (date-sorted), so API relevance ranking / result caps don't flood
  // the recent window and starve the prior one. Still a sample, not a census.
@@ -251,9 +317,9 @@ async function fetchLive(topic){
  try{
   let total=0,pulled=0;const seenHN=new Set();
   for(const w of windows){
-   const u="https://hn.algolia.com/api/v1/search_by_date?query="+encodeURIComponent(topic)+"&tags=comment&hitsPerPage=30&numericFilters="+encodeURIComponent("created_at_i>"+Math.floor(w.from/1000)+",created_at_i<="+Math.floor(w.to/1000));
+   const u="https://hn.algolia.com/api/v1/search_by_date?query="+encodeURIComponent(topic)+"&tags=comment&hitsPerPage=100&numericFilters="+encodeURIComponent("created_at_i>"+Math.floor(w.from/1000)+",created_at_i<="+Math.floor(w.to/1000));
    const r=await fetch(u);if(!r.ok)throw new Error("HN "+r.status);
-   const j=await r.json();total+=j.nbHits||0;
+   const j=await r.json();hnOk=true;total+=j.nbHits||0;
    (j.hits||[]).forEach(h=>{if(seenHN.has(h.objectID))return;seenHN.add(h.objectID);
     const text=stripHtml(h.comment_text||h.title||"");if(text.length<30)return;pulled++;
     out.push({topic,text:text.slice(0,600),sample:false,ts:h.created_at_i?h.created_at_i*1000:null,source:"live",sourceKind:"hackernews",sourceName:"Hacker News",engagement:h.points||0,url:"https://news.ycombinator.com/item?id="+h.objectID})});
@@ -265,9 +331,9 @@ async function fetchLive(topic){
   for(const w of windows){
    // is:issue excludes pull requests — PRs are not complaint evidence.
    const q=topic+" is:issue created:"+ymd(w.from)+".."+ymd(w.to);
-   const u="https://api.github.com/search/issues?q="+encodeURIComponent(q)+"&sort=created&order=desc&per_page=15";
+   const u="https://api.github.com/search/issues?q="+encodeURIComponent(q)+"&sort=created&order=desc&per_page=50";
    const r=await fetch(u,{headers:{"Accept":"application/vnd.github+json"}});if(!r.ok)throw new Error("GitHub "+r.status);
-   const j=await r.json();total+=j.total_count||0;
+   const j=await r.json();ghOk=true;total+=j.total_count||0;
    (j.items||[]).forEach(it=>{if(it.pull_request||seenGH.has(it.html_url))return;seenGH.add(it.html_url);
     const text=((it.title||"")+". "+stripHtml(it.body||"")).trim();if(text.length<30)return;pulled++;
     out.push({topic,text:text.slice(0,600),sample:false,ts:it.created_at?Date.parse(it.created_at):null,source:"live",sourceKind:"github",sourceName:"GitHub issue",engagement:it.comments||0,url:it.html_url})});
@@ -278,8 +344,8 @@ async function fetchLive(topic){
   const r=await fetch("https://api.github.com/search/repositories?q="+encodeURIComponent(topic)+"&per_page=1",{headers:{"Accept":"application/vnd.github+json"}});
   if(r.ok){const j=await r.json();repoSignal[topic]=j.total_count||0;notes.push("Competition signal: "+(j.total_count||0)+" public GitHub repos match \u201c"+topic+"\u201d (rough proxy)")}
  }catch(e){}
- notes.push("Trend note: API caps/sorting can bias counts — newest sampled per window, not a census");
- return{out,notes};
+ notes.push("Trend note: up to 100 HN + 50 GitHub results sampled per 6-month window; API caps/sorting can still bias counts — newest sampled per window, not a census. Filtered-out items are kept (flagged, never scored) so kept-vs-filtered per window is visible");
+ return{out,notes,sourcesOk:(hnOk?1:0)+(ghOk?1:0)};
 }
 let searching=false;const lastQueryAt={};
 async function checkSearchAllowance(topic){
@@ -307,17 +373,26 @@ async function doSearch(){
   if(!allow.allowed){
    $("searchInfo").innerHTML="<b>Free limit reached: "+allow.limit+" of "+allow.limit+" searches used this month</b> (browser demo limit — server enforcement comes before charging). Pro ($29/mo) will unlock unlimited searches, alerts and trend tracking. Checkout coming soon — your saved data below still analyzes free.";
    render(topic);return}
-  if(!allow.alreadyCounted){searches.push(monthKey()+"|"+topic);save()}
-  lastQueryAt[topic]=Date.now();
-  $("searchInfo").textContent="Searching Hacker News + GitHub live for \u201c"+topic+"\u201d… (free search "+searchesThisMonth()+" of "+FREE_SEARCH_LIMIT+" this month)";
-  const {out,notes}=await fetchLive(topic);
+  // A free search is consumed ONLY after at least one API successfully
+  // returns data. If every source fails, nothing is counted and the user
+  // can retry immediately — failures never burn the free allowance.
+  $("searchInfo").textContent="Searching Hacker News + GitHub live for \u201c"+topic+"\u201d… (a free search counts only if an API returns data; "+searchesThisMonth()+" of "+FREE_SEARCH_LIMIT+" used this month)";
+  const {out,notes,sourcesOk}=await fetchLive(topic);
+  const counted=sourcesOk>=1;
+  if(counted&&!allow.alreadyCounted){searches.push(monthKey()+"|"+topic);save()}
+  if(counted)lastQueryAt[topic]=Date.now();
   const kept=[],dropped=[];
   out.forEach(it=>(complaintCheck(it).ok?kept:dropped).push(it));
-  const seen=new Set(data.map(d=>d.text.slice(0,120)));
-  let added=0;kept.forEach(it=>{if(!seen.has(it.text.slice(0,120))){data.push(it);added++}});
+  // Store filtered-out items too, flagged — never scored, but needed so
+  // trends can show kept vs filtered per window (filter-bias accounting).
+  dropped.forEach(it=>it.filtered=true);
+  const seen=new Set(data.map(d=>normText(d.text)));
+  let added=0;kept.concat(dropped).forEach(it=>{const k=normText(it.text);if(k&&!seen.has(k)){seen.add(k);data.push(it);added++}});
   save();
   viewMode="live";localStorage.setItem("of_mode",viewMode);
-  $("searchInfo").textContent=notes.join(" · ")+". Complaint filter: kept "+kept.length+", filtered out "+dropped.length+" (no complaint language / GitHub issue without business demand). Added "+added+" new. Free searches used: "+searchesThisMonth()+" of "+FREE_SEARCH_LIMIT+" this month (browser demo limit).";
+  $("searchInfo").textContent=notes.join(" · ")+". Complaint filter: kept "+kept.length+", filtered out "+dropped.length+" (no complaint language / GitHub issue without business demand). Added "+added+" new (filtered items stored flagged for trend accounting, never scored). "
+   +(counted?"Free searches used: "+searchesThisMonth()+" of "+FREE_SEARCH_LIMIT+" this month (browser demo limit)."
+            :"⚠ Every source failed, so this search did NOT count against your free allowance — try again in a moment.");
   render(topic);
  }finally{searching=false;$("searchBtn").disabled=false;$("searchBtn").textContent="Search opportunities"}
 }
