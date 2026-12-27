@@ -1,0 +1,233 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AdForge — Mobile Advertising Network | Advertising built by us, not billionaires</title>
+<meta name="description" content="AdForge v1: a mobile advertising network for the people Google and Meta ignore. Small businesses advertise flat $29/month founding. Small websites and apps publish ads and keep 70%. Built by us, not billionaires.">
+<link rel="canonical" href="https://jar5ar.github.io/adforge/">
+<meta property="og:title" content="AdForge — Advertising built by us, not billionaires">
+<meta property="og:description" content="Advertisers: flat $29/month founding. Publishers: keep 70%, one line of code. Founding spots open.">
+<meta property="og:type" content="website"><meta property="og:url" content="https://jar5ar.github.io/adforge/">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#070a18;color:#eef2ff}
+.wrap{max-width:900px;margin:auto;padding:16px}header{padding:34px 0 6px;text-align:center}
+.badge{display:inline-block;background:#1a2348;border:1px solid #33427a;color:#facc15;padding:6px 12px;border-radius:999px;font-weight:700;font-size:13px}
+h1{font-size:40px;line-height:1.05;margin:14px 0}h1 span{color:#facc15}.sub{color:#aab4d6;font-size:17px;line-height:1.5;max-width:640px;margin:auto}
+.card{background:#121a36;border:1px solid #26315c;border-radius:18px;padding:18px;margin:14px 0}
+.flag{border-color:#facc15;background:linear-gradient(160deg,#1a2348,#121a36)}
+.grid{display:grid;grid-template-columns:1fr;gap:14px}@media(min-width:640px){.grid{grid-template-columns:1fr 1fr}}
+.emoji{font-size:32px}h2{margin:8px 0 4px;font-size:24px}h3{margin:8px 0 4px;font-size:19px}
+p,li{color:#c3cbec;line-height:1.55;margin:6px 0}ul{padding-left:20px}.price{color:#facc15;font-weight:800;font-size:20px}
+a.btn,button{display:block;width:100%;text-align:center;background:#facc15;color:#111;border:0;padding:14px 18px;border-radius:12px;font-weight:800;font-size:16px;margin-top:10px;text-decoration:none;cursor:pointer}
+button.ghost,a.ghost{background:#1a2348;color:#eef2ff;border:1px solid #33427a}
+input,select,textarea{width:100%;padding:14px;border-radius:12px;border:1px solid #33427a;background:#0d1430;color:#fff;font-size:16px;margin-top:8px;font-family:inherit}
+label{display:block;margin-top:12px;font-weight:700;font-size:14px;color:#aab4d6}
+.small{font-size:13px;color:#8b96c4;line-height:1.55}
+code,pre{background:#0d1430;border:1px solid #33427a;border-radius:10px;color:#facc15}
+pre{padding:12px;overflow-x:auto;font-size:13px;white-space:pre-wrap;word-break:break-all}
+table{width:100%;border-collapse:collapse;margin-top:10px}th,td{text-align:left;padding:9px 6px;border-bottom:1px solid #26315c;font-size:15px}th{color:#8b96c4;font-size:13px;text-transform:uppercase;letter-spacing:.06em}
+.adunit{border:1px solid #facc15;border-radius:16px;padding:14px;background:#0d1430}
+.adtop{display:flex;justify-content:space-between;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8b96c4;margin-bottom:8px}
+.adtop a{color:#facc15;font-weight:700;text-decoration:none}
+.adlink{display:block;text-decoration:none;color:#eef2ff}.adbrand{font-size:22px;font-weight:800}.adhead{color:#c3cbec;line-height:1.45;margin-top:4px}
+.adcta{display:inline-block;margin-top:10px;background:#facc15;color:#111;font-weight:800;padding:9px 16px;border-radius:10px;font-size:14px}
+details{margin:10px 0}summary{font-weight:800;cursor:pointer;padding:6px 0}
+footer{text-align:center;color:#8b96c4;font-size:13px;padding:26px 0;line-height:1.65}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#facc15;color:#111;font-weight:800;padding:12px 18px;border-radius:999px;display:none;z-index:9}
+</style></head><body><div class="wrap">
+<header>
+<span class="badge">🔨 AdForge · Mobile Advertising Network · v1</span>
+<h1>Advertising built by <span>us</span>,<br>not billionaires.</h1>
+<p class="sub">Google and Meta locked down the internet and ignore small businesses, small websites, and creators. AdForge slips through the cracks: businesses advertise flat and simple, publishers earn on their own pages, the public uses it free.</p>
+</header>
+
+<section class="card flag" aria-label="Live ad demo">
+<h2>👀 Live ad unit — this is what runs on publisher pages</h2>
+<p class="small">Rotating house ads for our own apps while founding advertisers onboard. Views/clicks below are counted <b>locally in your browser only</b> — demo stats, not network traffic. No fake numbers, ever.</p>
+<div class="adunit">
+<div class="adtop"><span>Ad · AdForge</span><a href="#reserve">Advertise here</a></div>
+<a class="adlink" id="adLink" target="_blank" rel="noopener sponsored" href="https://jar5ar.github.io/next/">
+<div class="adbrand" id="adBrand">🌐 NEXT</div>
+<div class="adhead" id="adHead"></div>
+<span class="adcta" id="adCta"></span></a>
+</div>
+<h3>📊 Your local demo dashboard</h3>
+<p class="small">Only what happened on this device, in this browser. Real network-wide reporting is a later version — labelled honestly until it exists.</p>
+<table><thead><tr><th>Ad</th><th>Views (local)</th><th>Clicks (local)</th></tr></thead><tbody id="statsBody"></tbody></table>
+<button class="ghost" id="resetStats" type="button">Reset my local demo stats</button>
+</section>
+
+<div class="grid">
+<section class="card">
+<div class="emoji">🏪</div><h2>Advertisers</h2>
+<p class="price">$29/month founding — flat</p>
+<ul>
+<li>Your ad across NEXT, the hub, our apps, and publisher sites as they join</li>
+<li>Pick your category: local services, food, shops, trades, creators, apps &amp; more</li>
+<li>No complicated ad manager. No account-ban roulette.</li>
+<li>Manual approval — real businesses only, no scams</li>
+<li>View/click reporting: local demo stats in v1; network dashboard is next</li>
+</ul>
+<p class="small">Founding price locks for early advertisers. Payment step is manual while v1 onboards — reserve your spot below, no card taken on this page.</p>
+<a class="btn" href="#reserve">Reserve a founding advertiser spot</a>
+</section>
+
+<section class="card">
+<div class="emoji">💸</div><h2>Publishers</h2>
+<p class="price">You keep 70%</p>
+<ul>
+<li>Small website, blog, or app Google rejected or ignores? You're who this is for.</li>
+<li>One line of code — ad unit live in a minute</li>
+<li>Instant start, manual ad approval protects your page</li>
+<li>No tracking cookies, no personal data collected by the embed</li>
+<li>Payouts begin when paid advertiser campaigns run — v1 shows house ads first</li>
+</ul>
+<a class="btn" href="#embed">Get your embed code</a>
+</section>
+</div>
+
+<section class="card">
+<h2>⚙️ How it works</h2>
+<ul>
+<li><b>1.</b> Advertiser reserves a founding spot and sends their ad (headline, link, category).</li>
+<li><b>2.</b> We approve it by hand — real business, honest offer.</li>
+<li><b>3.</b> Publishers paste one line of code; ads rotate on their pages.</li>
+<li><b>4.</b> Advertiser pays flat $29/month founding. Publisher keeps 70% of campaign revenue.</li>
+<li><b>5.</b> Public sees ads free everywhere the network reaches.</li>
+</ul>
+</section>
+
+<section class="card" id="embed">
+<h2>🧩 Publisher embed code</h2>
+<p>Type your site name, copy one line, paste it where you want the ad:</p>
+<label for="pubName">Your site / app name</label>
+<input id="pubName" placeholder="e.g. my-pizza-shop" autocomplete="off">
+<pre id="embedCode"></pre>
+<button id="copyEmbed" type="button">Copy embed code</button>
+<p class="small">The unit is clearly labelled “Ad · AdForge”, rotates ads every 6 seconds, and counts views/clicks locally in the visitor's browser in v1. House ads run until paid founding campaigns start.</p>
+</section>
+
+<section class="card flag" id="reserve">
+<h2>🚀 Reserve a founding spot</h2>
+<p>No payment on this page. This opens your email app with everything filled in — send it and we'll reply with next steps and manual payment options.</p>
+<label for="rType">I am a…</label>
+<select id="rType"><option>Advertiser — $29/month founding</option><option>Publisher — keep 70%</option><option>Both</option></select>
+<label for="rName">Your name</label><input id="rName" autocomplete="name" placeholder="Your name">
+<label for="rBiz">Business / site name</label><input id="rBiz" placeholder="Business or website name">
+<label for="rCat">Category</label>
+<select id="rCat"><option>Local services</option><option>Food &amp; restaurants</option><option>Shops &amp; retail</option><option>Trades &amp; contractors</option><option>Creators</option><option>Apps &amp; software</option><option>Other</option></select>
+<label for="rWeb">Website / link</label><input id="rWeb" inputmode="url" placeholder="https://…">
+<label for="rMsg">Anything else</label><textarea id="rMsg" rows="3" placeholder="What you sell, or where your traffic comes from"></textarea>
+<button id="reserveBtn" type="button">Reserve my founding spot (opens email)</button>
+<p class="small">Prefer plain email? Write to <b>Orbitos887@gmail.com</b> with subject “AdForge founding spot”.</p>
+</section>
+
+
+<section class="card" id="campaign">
+<h2>🎯 Create a campaign (local demo)</h2>
+<p class="small">Build your ad right here. In v1 it saves <b>locally in your browser</b> and joins the demo rotation on this page, labelled local/demo. It goes network-wide only after manual approval + payment — no fake reach promised.</p>
+<label for="cName">Advertiser / business name</label><input id="cName" placeholder="e.g. Tony's Pizza">
+<label for="cHead">Ad headline</label><input id="cHead" placeholder="e.g. Large pie $9.99 every Tuesday">
+<label for="cUrl">Destination URL</label><input id="cUrl" inputmode="url" placeholder="https://…">
+<label for="cCat">Category</label>
+<select id="cCat"><option>Local services</option><option>Food &amp; restaurants</option><option>Shops &amp; retail</option><option>Trades &amp; contractors</option><option>Creators</option><option>Apps &amp; software</option><option>Other</option></select>
+<label for="cTier">Budget tier</label>
+<select id="cTier"><option>Founding — $29/month flat</option><option>Growth — $79/month (planned)</option><option>Network — $199/month (planned)</option></select>
+<button id="createCampaign" type="button">Create campaign &amp; preview it in rotation</button>
+</section>
+
+<section class="card" id="publisher">
+<h2>📝 Publisher registration (local demo)</h2>
+<p class="small">Register your site/app, get a publisher ID and your embed snippet. In v1 registration saves <b>locally in your browser</b>; email it to us from the reserve form below to make it official. Publishers keep 70% when paid campaigns run.</p>
+<label for="pName">Your name</label><input id="pName" autocomplete="name" placeholder="Your name">
+<label for="pSite">Site / app name or URL</label><input id="pSite" placeholder="e.g. my-pizza-shop.com">
+<label for="pCat">Category</label>
+<select id="pCat"><option>Local services</option><option>Food &amp; restaurants</option><option>Shops &amp; retail</option><option>Trades &amp; contractors</option><option>Creators</option><option>Apps &amp; software</option><option>Other</option></select>
+<label for="pEmail">Email</label><input id="pEmail" type="email" autocomplete="email" placeholder="you@example.com">
+<button id="registerPublisher" type="button">Register &amp; get my publisher ID</button>
+<div id="pubResult"></div>
+</section>
+
+<section class="card" id="dashboard">
+<h2>📊 Dashboard — local storage only</h2>
+<p class="small">Everything below lives in <b>this browser on this device</b>. It is not network traffic, not earnings, and not shared anywhere. Real network reporting comes with advertiser/publisher accounts.</p>
+<h3>My local campaigns</h3><div id="campaignList"><p class="small">No local campaigns yet — create one above.</p></div>
+<h3>My local publisher registrations</h3><div id="publisherList"><p class="small">No local registrations yet.</p></div>
+</section>
+
+<section class="card">
+<h2>❓ FAQ</h2>
+<details><summary>Is this real, or a demo?</summary><p>Both, honestly labelled. The ad unit, rotation, embed code, and local counting on this page are live and working. Paid advertiser campaigns, network-wide tracking, advertiser accounts, and publisher payouts are the next build steps — founding spots reserve your place and price before they launch.</p></details>
+<details><summary>Why flat $29 instead of per-click?</summary><p>Small businesses are tired of auction prices and surprise bills. Flat founding price, locked for early advertisers, simple enough to understand in one sentence.</p></details>
+<details><summary>When do publishers get paid?</summary><p>When paid campaigns run on their pages: 70% of campaign revenue to publishers. Until then the embed runs house ads so your slot is never empty or broken. We will never show you invented earnings.</p></details>
+<details><summary>What ads are banned?</summary><p>Scams, fake cures, get-rich-quick, anything illegal, anything we wouldn't show our own family. Every ad is approved by a human before it runs.</p></details>
+<details><summary>Does the embed track my visitors?</summary><p>No cookies, no personal data. In v1 it only counts views/clicks in the visitor's own browser. Network reporting, when it comes, will be aggregate counts.</p></details>
+</section>
+
+<footer>
+AdForge v1 · Advertising built by us, not billionaires.<br>
+Honest limits: founding onboarding, manual approval, manual payment step, local demo stats only — no network traffic, revenue, or payout claims are made on this page.<br>
+<a href="https://jar5ar.github.io/discover/" style="color:#facc15">Discover all our apps</a> · <a href="https://jar5ar.github.io/next/" style="color:#facc15">NEXT</a>
+</footer>
+</div><div id="toast"></div>
+<script>
+var ADS=[
+{id:"next",brand:"NEXT",emoji:"🌐",headline:"The next social network isn't built by billionaires. It's built by us.",cta:"Join NEXT free",url:"https://jar5ar.github.io/next/"},
+{id:"orbitos",brand:"OrbitOS",emoji:"🛰️",headline:"Business OS for $29/month — vs GoHighLevel at $97/month.",cta:"See OrbitOS",url:"https://huggingface.co/spaces/Jarjar5ar/orbitos"},
+{id:"ghost",brand:"Ghost Mode",emoji:"👻",headline:"Video-call privacy: disguises and backgrounds, labelled digitally altered.",cta:"Try Ghost Mode",url:"https://jar5ar.github.io/ghost-mode/"},
+{id:"edgeflix",brand:"EdgeFlix",emoji:"🎬",headline:"Free movies & shows, no commercials. Find where to watch anything.",cta:"Watch free",url:"https://jar5ar.github.io/streamflix/"},
+{id:"edgeimage",brand:"EdgeImage",emoji:"🖼️",headline:"Free AI pictures from a sentence. No signup to start.",cta:"Make a picture",url:"https://jar5ar.github.io/image-studio/"}
+];
+var BRAND="AdForge";var KEY="adforge_demo_v1";var CKEY="adforge_campaigns_v1";var PKEY="adforge_publishers_v1";
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return{}}}
+function bump(id,f){try{var s=load();s[id]=s[id]||{views:0,clicks:0};s[id][f]++;localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}renderStats()}
+function campaigns(){try{return JSON.parse(localStorage.getItem(CKEY))||[]}catch(e){return[]}}
+function publishers(){try{return JSON.parse(localStorage.getItem(PKEY))||[]}catch(e){return[]}}
+function pool(){return ADS.concat(campaigns().map(function(c){return{id:c.id,brand:c.name,emoji:"🎯",headline:c.headline,cta:"Visit (local demo ad)",url:c.url}}))}
+function esc(t){return String(t||"").replace(/[&<>"']/g,function(m){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]})}
+function renderStats(){var s=load(),h="";pool().forEach(function(a){var r=s[a.id]||{views:0,clicks:0};h+="<tr><td>"+a.emoji+" "+esc(a.brand)+"</td><td>"+r.views+"</td><td>"+r.clicks+"</td></tr>"});document.getElementById("statsBody").innerHTML=h;renderDashboard()}
+function renderDashboard(){var cs=campaigns(),ps=publishers(),s=load();
+document.getElementById("campaignList").innerHTML=cs.length?cs.map(function(c){var r=s[c.id]||{views:0,clicks:0};return "<p><b>🎯 "+esc(c.name)+"</b> — "+esc(c.headline)+"<br><span class='small'>"+esc(c.category)+" · "+esc(c.tier)+" · status: local/demo, pending approval+payment · local views "+r.views+" · clicks "+r.clicks+"</span></p>"}).join(""):"<p class='small'>No local campaigns yet — create one above.</p>";
+document.getElementById("publisherList").innerHTML=ps.length?ps.map(function(p){return "<p><b>📝 "+esc(p.site)+"</b> — ID <code>"+esc(p.id)+"</code><br><span class='small'>"+esc(p.name)+" · "+esc(p.category)+" · "+esc(p.email)+" · status: local registration</span></p>"}).join(""):"<p class='small'>No local registrations yet.</p>"}
+var i=Math.floor(Math.random()*ADS.length),cur=null;
+function show(){var pl=pool();cur=pl[i%pl.length];i++;
+document.getElementById("adBrand").textContent=cur.emoji+" "+cur.brand;
+document.getElementById("adHead").textContent=cur.headline;
+document.getElementById("adCta").textContent=cur.cta+" →";
+document.getElementById("adLink").href=cur.url;
+bump(cur.id,"views")}
+document.getElementById("adLink").addEventListener("click",function(){if(cur)bump(cur.id,"clicks")});
+document.getElementById("resetStats").addEventListener("click",function(){try{localStorage.removeItem(KEY)}catch(e){}renderStats();toast("Local demo stats reset")});
+show();setInterval(show,6000);
+function toast(t){var el=document.getElementById("toast");el.textContent=t;el.style.display="block";setTimeout(function(){el.style.display="none"},2200)}
+function embedSnippet(){var n=(document.getElementById("pubName").value||"your-site").trim().toLowerCase().replace(/[^a-z0-9-_]+/g,"-").replace(/^-+|-+$/g,"")||"your-site";
+return '<script src="https://jar5ar.github.io/adforge/embed.js" data-publisher="'+n+'"><\/script>'}
+function renderEmbed(){document.getElementById("embedCode").textContent=embedSnippet()}
+document.getElementById("pubName").addEventListener("input",renderEmbed);renderEmbed();
+document.getElementById("copyEmbed").addEventListener("click",function(){var t=embedSnippet();
+if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){toast("Embed code copied")},function(){fallbackCopy(t)})}else fallbackCopy(t)});
+function fallbackCopy(t){var ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand("copy");toast("Embed code copied")}catch(e){toast("Copy it from the box above")}document.body.removeChild(ta)}
+document.getElementById("reserveBtn").addEventListener("click",function(){
+var body=["AdForge founding spot reservation","",
+"I am a: "+document.getElementById("rType").value,
+"Name: "+document.getElementById("rName").value,
+"Business/site: "+document.getElementById("rBiz").value,
+"Category: "+document.getElementById("rCat").value,
+"Website: "+document.getElementById("rWeb").value,
+"Notes: "+document.getElementById("rMsg").value].join("\n");
+location.href="mailto:Orbitos887@gmail.com?subject="+encodeURIComponent("AdForge founding spot")+"&body="+encodeURIComponent(body)});
+
+document.getElementById("createCampaign").addEventListener("click",function(){
+var name=document.getElementById("cName").value.trim(),head=document.getElementById("cHead").value.trim(),url=document.getElementById("cUrl").value.trim();
+if(!name||!head||!/^https?:\/\//i.test(url)){toast("Fill name, headline, and a full https:// URL");return}
+var cs=campaigns();cs.push({id:"camp-"+Date.now().toString(36),name:name,headline:head,url:url,category:document.getElementById("cCat").value,tier:document.getElementById("cTier").value,created:new Date().toISOString()});
+try{localStorage.setItem(CKEY,JSON.stringify(cs))}catch(e){}
+renderStats();toast("Campaign saved locally — watch the rotation");window.scrollTo({top:0,behavior:"smooth"})});
+document.getElementById("registerPublisher").addEventListener("click",function(){
+var name=document.getElementById("pName").value.trim(),site=document.getElementById("pSite").value.trim(),email=document.getElementById("pEmail").value.trim();
+if(!name||!site||email.indexOf("@")<1){toast("Fill name, site, and a real email");return}
+var id="pub-"+Math.random().toString(36).slice(2,8);
+var ps=publishers();ps.push({id:id,name:name,site:site,category:document.getElementById("pCat").value,email:email,created:new Date().toISOString()});
+try{localStorage.setItem(PKEY,JSON.stringify(ps))}catch(e){}
+var snip='<script src="https://jar5ar.github.io/adforge/embed.js" data-publisher="'+id+'"><\/script>';
+document.getElementById("pubResult").innerHTML="<p><b>✅ Publisher ID: <code>"+id+"</code></b> (saved locally)</p><pre>"+esc(snip)+"</pre><p class='small'>Paste that one line where you want ads. Email your ID to Orbitos887@gmail.com to make registration official.</p>";
+renderDashboard();toast("Publisher registered locally: "+id)});
+renderDashboard();
+</script></body></html>
