@@ -15,10 +15,10 @@ button.ghost{background:#1e2a52;color:#fff}.row{display:grid;grid-template-colum
 .bar{height:10px;background:#26315c;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:#facc15}
 .idea{border-top:1px solid #26315c;padding:14px 0}.small{color:#aab4d6;font-size:14px;line-height:1.45}.price{font-size:30px;font-weight:900}
 a{color:#facc15}footer{color:#7f8bb3;font-size:13px;padding:24px 0;line-height:1.5}.trend-up{color:#4ade80}.trend-down{color:#f87171}.trend-flat{color:#facc15}.trend-unknown{color:#93a2cf}
-.toggle{display:flex;gap:8px;flex-wrap:wrap}.toggle button{width:auto;margin:0;background:#1e2a52;color:#fff}.toggle button.on{background:#facc15;color:#111}button:disabled{opacity:.55}.chip{display:inline-block;margin:4px 4px 0 0;padding:8px 11px;background:#1e2a52;border-radius:999px;cursor:pointer;font-size:14px;border:0;color:#fff;width:auto}
+.chain{margin:10px 0;padding:12px;border:1px solid #33427a;border-radius:14px;background:#0d1430}.chain h3{margin:0 0 8px;font-size:15px}.chain-step{padding:8px 10px;border-left:3px solid #facc15;background:#141b33;border-radius:0 10px 10px 0}.chain-step b{color:#facc15}.chain-arrow{text-align:center;color:#93a2cf;font-weight:900;line-height:1.2;padding:2px 0}.chain ul{margin:4px 0 2px;padding-left:18px}.toggle{display:flex;gap:8px;flex-wrap:wrap}.toggle button{width:auto;margin:0;background:#1e2a52;color:#fff}.toggle button.on{background:#facc15;color:#111}button:disabled{opacity:.55}.chip{display:inline-block;margin:4px 4px 0 0;padding:8px 11px;background:#1e2a52;border-radius:999px;cursor:pointer;font-size:14px;border:0;color:#fff;width:auto}
 </style></head><body><div class="wrap">
-<header><div class="badge">🔎 OPPORTUNITY FINDER V6</div><h1>Find what people <span>already complain about.</span></h1>
-<p class="sub">Search scans real public discussions (Hacker News + GitHub issues, free public APIs). We group complaints into business problems, score them with a transparent heuristic, and turn them into SaaS &amp; app ideas. No fake revenue. No fabricated demand.</p></header>
+<header><div class="badge">🔎 OPPORTUNITY FINDER V7</div><h1>Find what people <span>already complain about.</span></h1>
+<p class="sub">Search scans real public discussions (Hacker News + GitHub issues, free public APIs). We group complaints into business problems, score them with a transparent heuristic, and turn them into SaaS &amp; app ideas, each with an evidence chain (complaint → category → existing products → pricing mentions → dissatisfaction → product gap → validation plan). No fake revenue. No fabricated demand.</p></header>
 
 <section class="card"><label class="label">1 · Search a topic / niche (live internet search)</label>
 <div class="row row2"><input id="q" placeholder="e.g. salons, contractors, landlords, gyms…"><button id="searchBtn" style="margin:0">Search opportunities</button></div>
@@ -316,6 +316,101 @@ function idea(g,topic){
   mvp:play.mvp+" Industry setup: import the "+ind.customers+" list, configure "+ind.unit+", and wire it into the "+ind.workflow+" on day one — no generic dashboard.",
   price:(g.monetization>65?"Money language is strong here. ":"")+play.price+smsNote};
 }
+// ---- Evidence chain (V7) ----
+// Per opportunity: Complaint discovered → Problem category → Existing
+// commercial products → Actual pricing → Customer dissatisfaction →
+// Potential product gap → Validation plan. Built only from the complaints
+// in this dataset; missing data is labelled unknown, never filled in.
+// Pricing figures are MENTIONS extracted from complaint text — what
+// complainers said, NOT verified competitor pricing.
+function pricingMentions(items){
+ const out=[];const seen=new Set();
+ const re=/\$\s?\d[\d,]*(?:\.\d{1,2})?(?:\s*(?:\/|per\s+)(?:month|mo|year|yr|user|seat|location))?/gi;
+ items.forEach(i=>{
+  let m;const t=String(i.text||"");
+  while((m=re.exec(t))){
+   const amount=m[0].replace(/\s+/g," ").trim();
+   const key=amount.toLowerCase()+"|"+normText(t).slice(0,80);
+   if(seen.has(key))continue;seen.add(key);
+   const a=Math.max(0,m.index-60),b=Math.min(t.length,m.index+m[0].length+60);
+   out.push({amount,snippet:(a>0?"…":"")+t.slice(a,b).replace(/\s+/g," ").trim()+(b<t.length?"…":""),
+    author:i.author||null,ts:typeof i.ts==="number"?i.ts:null,url:i.url||null,
+    src:i.sample?"SAMPLE":i.source==="pasted"?"user-pasted":(i.sourceName||"live source")});
+   if(out.length>=6)break;
+  }
+ });
+ return out;
+}
+function citeLine(i){
+ const dt=typeof i.ts==="number"?new Date(i.ts).toISOString().slice(0,10):"date unknown";
+ const src=i.sample?"SAMPLE dataset (not a real source)":i.source==="pasted"?"user-pasted":(i.sourceName||"live source");
+ return "["+dt+"] "+src+(i.author?" by "+i.author:"")+": \u201c"+String(i.text||"").slice(0,200).replace(/\s+/g," ")+"\u201d"+(i.url?" — "+i.url:"");
+}
+function evidenceChain(g,topic,id){
+ const items=g.items,n=items.length;
+ const top=[...items].sort((a,b)=>(b.engagement||0)-(a.engagement||0)).slice(0,3);
+ const prices=pricingMentions(items);
+ const paidLang=items.filter(i=>/(\$\s?\d|per month|\/mo\b|paid plan|premium|pro plan|pricing|subscription|\bfee\b)/i.test(i.text)).length;
+ const pain=items.filter(i=>/hate|kill|brutal|mess|never|always|lose|lost|waste|frustrat|annoying|terrible|fed up|sick of/i.test(i.text)).length;
+ const pricePain=items.filter(i=>/expensive|overpriced|price hike|raised prices|subscription fee|fees/i.test(i.text)).length;
+ const compNames=(g.competitors||[]).map(c=>c.replace(/\s*\(\d+\)$/,""));
+ const isSample=items.some(i=>i.sample);
+ const steps=[];
+ steps.push({title:"1 · Complaint discovered",lines:[
+  n+" unique complaint(s) in this dataset"+(topic?" for \u201c"+topic+"\u201d":"")+", "+g.uniqueAuthors+" unique author(s)"+(g.unknownAuthor?", "+g.unknownAuthor+" author-unknown":"")+", sources: "+g.independentSources.join(", ")+".",
+  ...top.map(citeLine),
+  ...(isSample?["⚠ SAMPLE data — illustrative complaints, not discovered real-world evidence."]:[])]});
+ steps.push({title:"2 · Problem category",lines:[
+  "\u201c"+g.name+"\u201d — keyword-theme grouping (multi-label: "+g.overlap+" of these complaint(s) also match other categories, so counts can overlap).",
+  "Heuristic score "+g.total+"/100 (demand "+g.demand+" · competition "+g.competition+" · monetization "+g.monetization+"), confidence "+g.confidence+" ("+g.confidenceWhy+"). Trend: "+g.trend+"."]});
+ steps.push({title:"3 · Existing commercial products",lines:compNames.length?[
+  "Named by complainers themselves (extracted from \u201cwe use / switched from / alternative to X\u201d): "+g.competitors.join(", ")+".",
+  "Only incumbents complainers happened to name are found this way — this is NOT a full competitor list. Verify each product, its current pricing and reviews manually before treating it as competition."]
+ :["No commercial product is named in these complaints — existing products are UNKNOWN from this data, not absent.",
+   "Do not read this as \u201cno competition\u201d: search the niche for paid tools, pricing pages and reviews before building."]});
+ steps.push({title:"4 · Actual pricing (mentions, not verified)",lines:prices.length?[
+  "Pricing figures mentioned inside the complaints. These are complainant-reported MENTIONS, not verified competitor pricing — confirm on the vendor's pricing page before using them:",
+  ...prices.map(x=>"• "+x.amount+" — \u201c"+x.snippet+"\u201d ("+x.src+(x.author?", "+x.author:"")+(x.ts?", "+new Date(x.ts).toISOString().slice(0,10):"")+")"+(x.url?" — "+x.url:"")),
+  paidLang+" of "+n+" complaint(s) contain paid-pricing language ($/month, paid plan, premium, fees…)."]
+ :["No dollar figure is mentioned in these complaints — actual pricing is UNKNOWN from this data.",
+   paidLang?paidLang+" of "+n+" complaint(s) still use paid-pricing language (paid plan / premium / fees), so people likely pay for something here — but the amount is unverified."
+           :"No paid-pricing language either — no evidence in this data that anyone pays for a solution today."]});
+ steps.push({title:"5 · Customer dissatisfaction",lines:[
+  "Pain language in "+pain+" of "+n+" complaint(s); current-tool price pain in "+pricePain+" of "+n+"; total capped engagement "+g.engagement+".",
+  ...top.map(i=>"\u201c"+String(i.text||"").slice(0,220).replace(/\s+/g," ")+"\u201d"+(i.author?" ("+i.author+")":"")),
+  g.whyPay]});
+ const gap=compNames.length&&pricePain
+  ?"Complainers already pay "+compNames.join("/")+" and call it too expensive — a leaner, cheaper tool aimed only at \u201c"+g.name.toLowerCase()+"\u201d is the candidate gap. Unproven until switchers put down a deposit."
+  :compNames.length
+  ?"Incumbents ("+compNames.join(", ")+") exist but price pain is not the complaint — the candidate gap is doing \u201c"+g.name.toLowerCase()+"\u201d noticeably better/simpler, not cheaper. Unproven until users switch."
+  :pricePain
+  ?"Price pain without a named incumbent — someone may be charging for this, or costs sit elsewhere. Candidate gap unconfirmed: find who gets paid today first."
+  :"No named incumbent and no price pain in this data — a product gap is NOT established here. Treat \u201c"+id.title.split(" — ")[0]+"\u201d as a hypothesis to test, not a discovered gap.";
+ steps.push({title:"6 · Potential product gap",lines:[gap,
+  "Idea (template-based, grounded in the quotes above): "+id.title+". "+id.mvp,
+  "Pricing hypothesis to test: "+id.price]});
+ steps.push({title:"7 · Validation plan",lines:[
+  "1. Interview 5 people with this exact complaint (start with the authors cited in step 1 where contactable); ask what they use now, what it costs, and what the problem cost them last month. Kill signal: nobody can name a current tool or a dollar cost.",
+  compNames.length
+   ?"2. Verify "+compNames.join(", ")+" manually: current pricing page, plan limits, recent negative reviews. Replace every pricing mention in step 4 with a checked figure or delete it."
+   :"2. Find who gets paid today: search the niche + \u201cpricing\u201d, app stores and review sites; list real competitors and prices. If nobody charges, willingness to pay is the first thing to prove.",
+  "3. Priced landing page for "+id.title.split(" — ")[0]+" with the exact price from step 6 and a deposit/pre-order button; send the complainers' communities to it. Pass signal: deposits or paid pre-orders, not likes or email signups alone.",
+  "4. Concierge pilot with 3–5 customers, done manually for 2 weeks; measure time/money saved. Pass signal: they ask to keep paying when the pilot ends.",
+  "5. Only then build the MVP in step 6. Do not build on this report alone — scores are heuristics, not market proof."]});
+ return steps;
+}
+function chainHtml(steps){
+ return '<div class="chain"><h3>🔗 Evidence chain</h3>'
+  +steps.map((st,i)=>(i?'<div class="chain-arrow">↓</div>':"")
+   +'<div class="chain-step"><b>'+esc(st.title)+'</b><ul>'
+   +st.lines.map(l=>"<li>"+esc(l)+"</li>").join("")+"</ul></div>").join("")
+  +"</div>";
+}
+function chainMd(steps){
+ return "\n#### Evidence chain\n\n"
+  +steps.map(st=>"**"+st.title+"**\n"+st.lines.map(l=>"- "+l).join("\n")).join("\n\n↓\n\n")+"\n";
+}
+
 let lastReport="";
 function render(topic){
  // Datasets are never mixed: only the selected dataset is scored/shown.
@@ -349,9 +444,10 @@ function render(topic){
   +"- Scoring is a transparent heuristic (demand / competition / monetization), NOT verified market size. Unique complaints only; repeated keywords count once; repeat authors get diminishing weight; volume uses log returns.\n"
   +"- Competition: named incumbents + paid-pricing language extracted from complaints; GitHub repo count is a weak signal capped at 5 points and is NOT commercial competitor research.\n"
   +"- Trends compare equal 6-month windows on real dates, show kept vs filtered per window, and are reported unknown when filter rates differ wildly or samples are too small. API caps mean samples, not a census; similar filter rates do not establish comparable coverage. Trend confidence and sample/coverage are shown per opportunity.\n"
+  +"- Evidence chain per opportunity: complaint \u2192 category \u2192 existing products (only incumbents named in complaints) \u2192 pricing MENTIONS extracted from complaint text (complainant-reported, NOT verified vendor pricing) \u2192 dissatisfaction quotes/signals \u2192 candidate product gap \u2192 concrete validation plan. Missing data is labelled unknown, never filled in.\n"
   +"- Multi-label grouping: one complaint can count in several categories; category counts can sum above total complaints.\n\n"
   +"## Opportunities (ranked)\n";
- $("results").innerHTML=groups.map((g,rank)=>{const id=idea(g,topic);
+ $("results").innerHTML=groups.map((g,rank)=>{const id=idea(g,topic);const steps=evidenceChain(g,topic,id);
   lastReport+="\n### "+(rank+1)+". "+g.name+" — "+g.total+"/100 (confidence: "+g.confidence+")\n\n"
    +"- Scores: demand "+g.demand+" · competition "+g.competition+" (lower = emptier; "+g.compNote+") · monetization "+g.monetization+"\n"
    +"- Trend: "+g.trend+" — "+g.trendNote+"\n"
@@ -362,6 +458,7 @@ function render(topic){
    +"- Idea: **"+id.title+"**. "+id.pitch+"\n"
    +"- "+id.mvp+"\n"
    +"- Pricing test: "+id.price+"\n"
+   +chainMd(steps)
    +"- Validation next steps: interview 5 people with this exact complaint; put up a priced landing page for "+id.title.split(" — ")[0]+" and measure signups/deposits before building; do not build on this report alone.\n"
    +"- Sources:\n"
    +g.items.slice(0,5).map(i=>{const dt=typeof i.ts==="number"?new Date(i.ts).toISOString().slice(0,10):"date unknown";
@@ -381,6 +478,7 @@ function render(topic){
   +'<p class="small"><b>Evidence:</b> '+esc(g.evidence)+'</p>'
   +'<p class="small"><b>Why they might pay:</b> '+esc(g.whyPay)+'</p>'
   +'<p class="small"><b>Limitations:</b> '+esc(g.limitations.join("; "))+'.</p>'
+  +chainHtml(steps)
   +'<p class="small">“'+esc(ex.text.slice(0,280))+'” — '+esc(date)+src+'</p></div>'}).join("");
 }
 $("chips").addEventListener("click",e=>{const b=e.target.closest("[data-topic]");if(!b)return;$("q").value=b.dataset.topic;doSearch()});
