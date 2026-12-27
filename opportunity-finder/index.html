@@ -126,8 +126,15 @@ let searchAttempts=[];try{searchAttempts=JSON.parse(localStorage.getItem("of_att
 if(!Array.isArray(searchAttempts))searchAttempts=[];
 function recordAttempt(a){searchAttempts.push(a);searchAttempts=searchAttempts.slice(-100)}
 if(!Array.isArray(searchRuns))searchRuns=[];
+// A source that was not requested in a (recovery) fetch carries
+// status:"not_requested" — merging it must NEVER overwrite a previously
+// recorded status for that source (e.g. a GitHub-only recovery must not
+// erase an earlier Hacker News success, and vice versa).
+function mergeSourceStatus(prev,next){const merged={...(prev||{})};
+ Object.entries(next||{}).forEach(([k,v])=>{if(v&&v.status==="not_requested"&&merged[k])return;merged[k]=v});
+ return merged}
 function recordRun(run){const i=searchRuns.findIndex(r=>r.runId===run.runId);
- Object.keys(run).forEach(k=>{if(run[k]===undefined)delete run[k]});if(i>=0)searchRuns[i]={...searchRuns[i],...run,sourceStatus:{...(searchRuns[i].sourceStatus||{}),...(run.sourceStatus||{})}};
+ Object.keys(run).forEach(k=>{if(run[k]===undefined)delete run[k]});if(i>=0)searchRuns[i]={...searchRuns[i],...run,sourceStatus:mergeSourceStatus(searchRuns[i].sourceStatus,run.sourceStatus)};
  else searchRuns.push(run);
  searchRuns=searchRuns.slice(-100)}
 // Server-ready limit structure: point LIMIT_API at a backend endpoint later;
@@ -642,7 +649,8 @@ $("chips").addEventListener("click",e=>{const b=e.target.closest("[data-topic]")
 function monthKey(){return new Date().toISOString().slice(0,7)}
 function searchesThisMonth(){return new Set(searches.filter(s=>s.startsWith(monthKey())).map(s=>s.split("|")[1])).size}
 async function fetchLive(topic,only){
- const out=[];const notes=[];let hnOk=false,ghOk=false;const sourceStatus={hn:{ok:false},gh:{ok:false}};let totalMatches=0;
+ const out=[];const notes=[];let hnOk=false,ghOk=false;const sourceStatus={hn:{ok:false,status:"not_requested"},gh:{ok:false,status:"not_requested"}}; // a source only leaves not_requested when actually requested below
+ let totalMatches=0;
  // Trend-bias mitigation: query each 6-month window separately, newest
  // first (date-sorted), so API relevance ranking / result caps don't flood
  // the recent window and starve the prior one. Still a sample, not a census.
@@ -659,8 +667,8 @@ async function fetchLive(topic,only){
     const text=stripHtml(h.comment_text||h.title||"");if(text.length<30)return;pulled++;
     out.push({topic,text:text.slice(0,600),sample:false,ts:h.created_at_i?h.created_at_i*1000:null,source:"live",sourceKind:"hackernews",sourceName:"Hacker News",author:h.author||null,engagement:h.points||0,url:"https://news.ycombinator.com/item?id="+h.objectID})});
   }
-  totalMatches+=total;sourceStatus.hn={ok:true,total,pulled};notes.push("Hacker News ✓ succeeded (date-sorted, per 6-month window): "+total+" total matches in 12mo, "+pulled+" usable comments pulled");
- }catch(e){sourceStatus.hn={ok:false,error:e.message};notes.push("Hacker News ✗ FAILED ("+e.message+") — no results faked")}
+  totalMatches+=total;sourceStatus.hn={ok:true,status:"ok",total,pulled};notes.push("Hacker News ✓ succeeded (date-sorted, per 6-month window): "+total+" total matches in 12mo, "+pulled+" usable comments pulled");
+ }catch(e){sourceStatus.hn={ok:false,status:"failed",error:e.message};notes.push("Hacker News ✗ FAILED ("+e.message+") — no results faked")}else notes.push("Hacker News — not requested in this recovery; its previously recorded status for this run is preserved")
  if(!only||only.includes("gh"))try{
   let total=0,pulled=0;const seenGH=new Set();
   for(const w of windows){
@@ -673,8 +681,8 @@ async function fetchLive(topic,only){
     const text=((it.title||"")+". "+stripHtml(it.body||"")).trim();if(text.length<30)return;pulled++;
     out.push({topic,text:text.slice(0,600),sample:false,ts:it.created_at?Date.parse(it.created_at):null,source:"live",sourceKind:"github",sourceName:"GitHub issue",author:(it.user&&it.user.login)||null,engagement:it.comments||0,url:it.html_url})});
   }
-  totalMatches+=total;sourceStatus.gh={ok:true,total,pulled};notes.push("GitHub ✓ succeeded — issues only (is:issue, PRs excluded, per 6-month window): "+total+" total matches in 12mo, "+pulled+" pulled");
- }catch(e){sourceStatus.gh={ok:false,error:e.message};notes.push("GitHub ✗ FAILED ("+e.message+") — no results faked")}
+  totalMatches+=total;sourceStatus.gh={ok:true,status:"ok",total,pulled};notes.push("GitHub ✓ succeeded — issues only (is:issue, PRs excluded, per 6-month window): "+total+" total matches in 12mo, "+pulled+" pulled");
+ }catch(e){sourceStatus.gh={ok:false,status:"failed",error:e.message};notes.push("GitHub ✗ FAILED ("+e.message+") — no results faked")}else notes.push("GitHub — not requested in this recovery; its previously recorded status for this run is preserved")
  try{
   const r=await fetch("https://api.github.com/search/repositories?q="+encodeURIComponent(topic)+"&per_page=1",{headers:{"Accept":"application/vnd.github+json"}});
   if(r.ok){const j=await r.json();repoSignal[topic]=j.total_count||0;notes.push("Competition signal: "+(j.total_count||0)+" public GitHub repos match \u201c"+topic+"\u201d (WEAK proxy only — repos are not commercial competitors)")}
@@ -731,7 +739,7 @@ async function doSearch(recoverOnly,recoveryEntry){
   // Store filtered-out items too, flagged — never scored, but needed so
   // trends can show kept vs filtered per window (filter-bias accounting).
   dropped.forEach(it=>it.filtered=true);
-  const missing=[];if((!recoverOnly||recoverOnly.includes("hn"))&&!sourceStatus.hn.ok)missing.push("hn");if((!recoverOnly||recoverOnly.includes("gh"))&&!sourceStatus.gh.ok)missing.push("gh");
+  const missing=[];if(sourceStatus.hn.status!=="not_requested"&&!sourceStatus.hn.ok)missing.push("hn");if(sourceStatus.gh.status!=="not_requested"&&!sourceStatus.gh.ok)missing.push("gh"); // not_requested != failed
   // Record the run independently of complaint records — even when it
   // returned zero complaints (sources succeeded, nothing usable), so
   // current-run scope shows empty instead of the previous run.
@@ -742,11 +750,12 @@ async function doSearch(recoverOnly,recoveryEntry){
   // additively into the original run.
   if(sourcesOk>=1){
    const prevRun=recoverOnly?searchRuns.find(r=>r.runId===runId):null;
+   const mergedSourceStatus=mergeSourceStatus(prevRun?prevRun.sourceStatus:null,sourceStatus);
    recordRun({runId,runAt,topic,dataset:"live",
     itemCount:(prevRun?prevRun.itemCount||0:0)+out.length,
     keptCount:(prevRun?prevRun.keptCount||0:0)+kept.length,
     filteredCount:(prevRun?prevRun.filteredCount||0:0)+dropped.length,
-    sourceStatus,sourcesOk:prevRun?Math.max(prevRun.sourcesOk||0,2-missing.length):sourcesOk,attemptAt});
+    sourceStatus:mergedSourceStatus,sourcesOk:Object.values(mergedSourceStatus).filter(v=>v&&v.ok).length,attemptAt});
   }else{
    recordAttempt({kind:recoverOnly?"recovery":"search",runId,topic,at:attemptAt,missing:missing.slice(),
     sourceStatus:JSON.parse(JSON.stringify(sourceStatus)),ok:false});
