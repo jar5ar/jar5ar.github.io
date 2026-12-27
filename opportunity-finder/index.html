@@ -40,7 +40,7 @@ a{color:#facc15}footer{color:#7f8bb3;font-size:13px;padding:24px 0;line-height:1
 <p class="small" id="runInfo"></p></section>
 <section class="row" id="dash"></section>
 <section class="card"><h2 style="margin-top:0">🏆 Opportunity dashboard</h2>
-<p class="small"><b>How scoring works (heuristic estimate, not market intelligence):</b> Demand = <b>unique</b> filtered complaints weighted by <b>independent voices</b> (repeat authors get diminishing weight where author data exists; duplicates removed, log returns) + capped real engagement (HN points / GitHub comments). Each opportunity shows a confidence level, evidence, limitations, and why-pay read. Competition = competitor-discovery signals — candidate incumbents extracted with generic phrases stoplisted and proper-name validation (names UNVERIFIED); unknown competitor evidence increases uncertainty (neutral pull + penalty + confidence cap), never rewards an empty market; price pain attributed only when same complaint mentions both. Signals: paid-pricing language ($/month, paid plan, premium), incumbent and saturation language, price complaints about current tools — plus GitHub repo count labelled weak and capped at 5 points. This is not a substitute for researching actual commercial competitors, their pricing and reviews. Monetization = how many <b>distinct complaints</b> mention money — repeating “expensive invoice” 100 times in one complaint counts once, same as saying it once. Live items without complaint language are filtered out before scoring (kept vs filtered shown per trend window). Always verify by talking to real customers.</p>
+<p class="small"><b>How scoring works (heuristic estimate, not market intelligence):</b> Demand = <b>unique</b> filtered complaints weighted by <b>independent voices</b> (repeat authors get diminishing weight where author data exists; duplicates removed, log returns) + capped real engagement (HN points / GitHub comments). Each opportunity shows a confidence level, evidence, limitations, and why-pay read. Competition = competitor-discovery signals — candidate incumbents extracted with generic phrases stoplisted and proper-name validation (names UNVERIFIED); unknown competitor evidence increases uncertainty (neutral pull + penalty; competitor language is excluded from confidence until a company is independently verified), never rewards an empty market; price pain attributed only when same complaint mentions both. Signals: paid-pricing language ($/month, paid plan, premium), incumbent and saturation language, price complaints about current tools — plus GitHub repo count labelled weak and capped at 5 points. This is not a substitute for researching actual commercial competitors, their pricing and reviews. Monetization = how many <b>distinct complaints</b> mention money — repeating “expensive invoice” 100 times in one complaint counts once, same as saying it once. Live items without complaint language are filtered out before scoring (kept vs filtered shown per trend window). Always verify by talking to real customers.</p>
 <div id="results"><p class="small">Search a topic, load the sample dataset, or paste complaints to see scored opportunities.</p></div>
 <button class="ghost" id="copyBtn">Copy research report ($49 report format)</button><button class="ghost" id="dlBtn">Download report (.md)</button></section>
 
@@ -222,9 +222,44 @@ function keywordRe(k){const key=String(k).toLowerCase();
  const re=KEYWORD_STEMS[key]||new RegExp("\\b"+key.split(/[\s-]+/).map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("[\\s-]+")+"(?:s|es|d|ed|ing|ly|er|est)?\\b","i");
  return _kwCache[key]=re}
 const hasKeyword=(text,k)=>keywordRe(k).test(String(text||""));
+// Contextual classification: ambiguous keywords only count in the right
+// context. Each theme has NEGATIVE phrase patterns (wrong sense of the
+// word — "stock market", "ordering lunch") that exclude the theme, and
+// POSITIVE business-context patterns that override a negative when the
+// complaint genuinely is about that problem ("ordering lunch while our
+// inventory system is out of stock" still counts as inventory).
+const THEME_CONTEXT={
+ "No-shows & cancellations":{positive:/\b(appointments?|clients?|customers?|patients?|reservations?|bookings?|slot|table)\b/i,
+  negative:/\b(cancel\w* (my|the|our) (subscription|membership|account|netflix|gym membership)|ghosted (me )?(on|after) (a date|tinder|hinge)|flight (was )?cancel\w*)\b/i},
+ "Chasing payments & invoices":{positive:/\b(invoices?|payments?|paid late|clients?|customers?|rent|owed|unpaid|chasing payment)\b/i,
+  negative:/\b(collect\w* (stamps|coins|cards|toys|data)|billing address|collect call)\b/i},
+ "Scheduling & reminders":{positive:/\b(appointments?|clients?|customers?|patients?|reminders?|double[- ]book\w*|reschedul\w*|booking (app|software|system|page))\b/i,
+  negative:/\b(booking (a )?(flight|hotel|vacation|trip|holiday|airbnb)|calendar year|booked a flight|(training|class|workout|school|bus|train) schedule)\b/i},
+ "Too expensive / price hikes":{positive:/\b(software|app|tool|platform|subscription|plan|per month|monthly|pricing|prices?)\b/i,
+  negative:/\b(expensive (taste|hobby|car|house|wedding|restaurant)|costs too much to (live|eat))\b/i},
+ "Bad support / no reply":{positive:/\b(customer (service|support)|support (ticket|team|agent|chat|email)|no reply|never respond\w*|ignored (my|our|us))\b/i,
+  negative:/\b(emotional|financial|child|spousal) support\b|\bsupport (group|beam|bra|stockings)\b/i},
+ "Manual work & spreadsheets":{positive:/\b(spreadsheets?|paperwork|by hand|manual(ly)? (work|process|entry|invoicing|booking|tracking)|copy paste|excel (sheet|file|spreadsheet))\b/i,
+  negative:/\b(manual transmission|user manual|owner'?s manual|instruction manual|excel at|manual car)\b/i},
+ "Finding customers / reviews":{positive:/\b(customers?|clients?|google reviews?|yelp|reviews? (for|on)|sales leads?|new customers|marketing|referrals?|leads? (for|from))\b/i,
+  negative:/\b(movie|book|film|album|performance|code) reviews?\b|\b(lead (singer|guitar|role|actor|paint)|leadership)\b|\breview (my|the) (code|homework|essay)\b/i},
+ "Staff, hiring & turnover":{positive:/\b(staff|employees?|hiring|turnover|short[- ]staffed|(staff|employees?|workers?) quit|training (staff|employees|new hires))\b/i,
+  negative:/\b((dog|potty|weight|marathon|strength|personal) training|training for (dogs|puppies|a marathon))\b/i},
+ "Inventory & stock-outs":{positive:/\b(inventory|out of stock|stock[- ]outs?|stock levels?|in stock|reorder\w*|ordering (supplies|stock|parts|products|inventory)|supplies for|warehouse|shelves|sku)\b/i,
+  negative:/\b(stock (market|price|prices|options?|shares?|portfolio|trading|exchange)|chicken stock|vegetable stock|beef stock|ordering (lunch|food|coffee|pizza|dinner|takeout|breakfast)|order(ed|ing)? (a )?(pizza|lunch|coffee|takeout))\b/i},
+ "Slow, buggy software":{positive:/\b(app|software|website|site|system|platform|tool|booking|checkout) (is )?(slow|buggy|broken|crash\w*|freez\w*)\b|\b(bug|glitch|crashes|freezes|doesn'?t work)\b/i,
+  negative:/\b(slow cooker|slow motion|slow[- ]paced|trial and error|margin of error|human error)\b/i},
+ "Follow-up & repeat customers":{positive:/\b(customers?|clients?|patients?|members?|follow up|come back|repeat (customers?|clients?|business)|win back|retention|churn)\b/i,
+  negative:/\b(repeat after me|repeat offender|overdue (library|book|baby|pregnancy)|library book)\b/i},
+ "Quotes & estimates":{positive:/\b(quotes?|estimates?|bids?|proposals?) (for|to|on)\b|\b(pricing (a )?job|job (quote|estimate)|estimate software|writing quotes)\b/i,
+  negative:/\b(famous|movie|film|book) quotes?\b|\bquote (tweet|post|retweet)\b|\bquoted (him|her|them|the article)\b/i}};
 function labelsFor(it){
- const t=it.text;
- const hits=THEMES.filter(([name,keys])=>keys.some(k=>hasKeyword(t,k))).map(([name])=>name);
+ const t=String(it.text||"");
+ const hits=THEMES.filter(([name,keys])=>{
+  if(!keys.some(k=>hasKeyword(t,k)))return false;
+  const ctx=THEME_CONTEXT[name];
+  if(ctx&&ctx.negative.test(t)&&!ctx.positive.test(t))return false; // wrong sense of the word
+  return true}).map(([name])=>name);
  return hits.length?hits:["Other recurring problems"];
 }
 function group(items,topic,filteredItems){
@@ -391,8 +426,12 @@ function score(name,items,topic,filteredItems){
  if(datedShare>=0.8){confPts+=1;confWhy.push("mostly dated evidence")}
  if(trend.includes("?"))confWhy.push("trend unknown");else confPts+=1;
  if(isSample)confPts=0;
- if(coverageLevel==="unknown"){confPts=Math.min(confPts,2);confWhy.push("competitor evidence strength unknown — confidence capped; absence of discovered competitors is uncertainty, not opportunity")}
- else if(competitionCoverage<0.55){confPts=Math.max(0,confPts-1);confWhy.push("competitor evidence strength only "+Math.round(competitionCoverage*100)+"% (unverified names; evidence strength is signal strength from complaint language, NOT the proportion of commercial competitors discovered)")}
+ // Competitor-language evidence is EXCLUDED from confidence entirely —
+ // neither raising nor capping it — until a named company is
+ // independently verified (official site/pricing checked). Unverified
+ // mentions still affect the competition score/uncertainty penalty and
+ // are listed as a limitation, but they are not confidence evidence.
+ confWhy.push("competitor language excluded from confidence until a company is independently verified");
  const confidence=isSample?"Low (sample data)":confPts>=6?"High":confPts>=3?"Medium":"Low";
  const evidence=items.length+" unique complaint(s), "+uniqueAuthors+" unique author(s)"+(unknownAuthor?", "+unknownAuthor+" author-unknown":"")+", sources: "+independentSources.join(", ")+"; pain language in "+painComplaints+"/"+items.length+", money language in "+moneyComplaints+"/"+items.length+" (financial consequences "+moneySignals.financialConsequences+", existing software expenditure "+moneySignals.existingSoftwareExpenditure+", active purchase intent "+moneySignals.activePurchaseIntent+", verified willingness to pay "+moneySignals.verifiedWillingnessToPay+"); engagement "+engagement+" (capped per complaint); trend: "+trend+" ("+trendNote+")";
  const limitations=[];
@@ -403,7 +442,7 @@ function score(name,items,topic,filteredItems){
  if(unknownAuthor)limitations.push(unknownAuthor+" complaint(s) have no author data, so independence cannot be verified for them");
  if(trend.includes("?"))limitations.push(isSample?"trend disabled for sample data — fixed illustrative dates, no trend claim":"trend unknown — do not claim growth");
  if(!moneySignals.activePurchaseIntent&&!moneySignals.verifiedWillingnessToPay)limitations.push("no active purchase intent or verified willingness to pay — monetization is unproven; financial consequences/existing expenditure are context only");
- if(coverageLevel==="unknown")limitations.push("competitor evidence strength UNKNOWN: no validated competitor name discovered, so low competition is unproven — total penalised "+uncertaintyPenalty+"pts and confidence capped rather than rewarding an apparently empty market");
+ if(coverageLevel==="unknown")limitations.push("competitor evidence strength UNKNOWN: no validated competitor name discovered, so low competition is unproven — total penalised "+uncertaintyPenalty+"pts rather than rewarding an apparently empty market; competitor language is excluded from confidence until a company is independently verified");
  else limitations.push("competitor names are unverified mentions (evidence strength "+Math.round(competitionCoverage*100)+"%), not researched commercial competitors with checked pricing/reviews");
  const whyPay=(moneySignals.verifiedWillingnessToPay||moneySignals.activePurchaseIntent)
   ?(moneySignals.verifiedWillingnessToPay?moneySignals.verifiedWillingnessToPay+" complaint(s) show verified willingness to pay (explicit paid / we-pay-$X statements in the text). ":"")
@@ -531,7 +570,7 @@ function evidenceChain(g,topic,id){
  steps.push({title:"3 · Existing commercial products",lines:compNames.length?[
   "Candidate names mentioned by complainers (generic phrases like \u201cThis\u201d / \u201cMy Old Process\u201d stoplisted, proper-name pattern required): "+g.competitors.join(", ")+". Every name is UNVERIFIED — not checked against company domains or a product database; do not present any as a confirmed competitor until verified.",
   "Competitor evidence strength: "+g.coverageLevel+" ("+Math.round((g.competitionCoverage||0)*100)+"%). Only incumbents complainers happened to name are found — NOT a full competitor list. Verify product, pricing and reviews manually."]
- :["No candidate competitor name passed validation — existing products are UNKNOWN, not absent. Competitor evidence unknown increased uncertainty (score penalised, confidence capped) instead of making this more attractive.",
+ :["No candidate competitor name passed validation — existing products are UNKNOWN, not absent. Competitor evidence unknown increased uncertainty (score penalised) instead of making this more attractive; competitor language is excluded from confidence until a company is independently verified.",
    "Do not read as \u201cno competition\u201d: search the niche for paid tools, pricing pages and reviews before building."]});
  // Competitor research structure: fields exist so manual verification has
  // a home, but every cell stays BLANK/UNVERIFIED until a human checks the
@@ -649,6 +688,7 @@ function render(topic){
   +"## Methodology & honesty box\n\n"
   +"- Sources: Hacker News + GitHub issues via free public APIs (live), or labelled sample/pasted data. Reddit/reviews are not reachable free from the browser, so coverage skews developer/startup.\n"
   +"- Complaint filter: live items need complaint language; GitHub issues also need business language. Filtered items are counted per trend window.\n"
+  +"- Contextual classification: ambiguous keywords count only in business context — negative phrase patterns exclude wrong senses (e.g. stock market / ordering lunch are not inventory, emotional support is not bad support, movie reviews are not finding customers), and positive business-context phrases override a negative when the complaint genuinely is about that problem.\n"
   +"- Scoring is a transparent heuristic (demand / competition / monetization), NOT verified market size. Unique complaints only; repeated keywords count once; repeat authors get diminishing weight; volume uses log returns.\n"
   +"- Competition: named incumbents + software-pricing language (billing-period/plan context only) extracted from complaints; GitHub repo count is a weak signal capped at 5 points and is NOT commercial competitor research.\n"
   +"- Trends compare equal 6-month windows on real dates, show kept vs filtered per window, and are reported unknown when filter rates differ wildly or samples are too small. API caps mean samples, not a census; similar filter rates do not establish comparable coverage. Trend confidence and sample/coverage are shown per opportunity.\n"
@@ -657,7 +697,7 @@ function render(topic){
   +"- NOT comprehensive market research: competitor section is unverified extraction, not commercial competitor intelligence. The competitor research matrix (step 3b) is a blank structure — official website, pricing page, verified price, target customers, reviews and verified date stay blank/UNVERIFIED until manually checked against official sources; nothing is fabricated.\n"
   +"- Competitor names: generic phrases stoplisted, proper-name pattern required; surviving names are UNVERIFIED mentions, not checked against domains/product database.\n"
   +"- Product gaps are HYPOTHESES, never established: even when one complaint names a product and complains about price in the same sentence, that does not establish the complaint is about that product.\n"
-  +"- Competitor evidence strength is signal strength from complaint language, NOT the proportion of commercial competitors discovered. Unknown competitor evidence increases uncertainty: competition pulled to neutral, total penalised, confidence capped — empty market never rewarded.\n"
+  +"- Competitor evidence strength is signal strength from complaint language, NOT the proportion of commercial competitors discovered. Unknown competitor evidence increases uncertainty: competition pulled to neutral and total penalised — empty market never rewarded. Competitor-language evidence is excluded from confidence (neither raising nor capping it) until a named company is independently verified.\n"
   +"- Money signals are separated: financial consequences and existing software expenditure are context only; only active purchase intent and verified willingness to pay (explicit paid/we-pay-$X statements) meaningfully influence monetization.\n"
   +"- Sample data uses fixed illustrative dates and trend is disabled for sample data. A live run is complete only when both Hacker News and GitHub have confirmed success; coverage is recorded per source/window/run with replace-on-retry (no double-counting).\n"
   +"- Search runs timestamped; current vs historical distinguished; scope used: "+scopeMode+".\n"
