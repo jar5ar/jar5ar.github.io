@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ChaseQueue — flat-price invoice chasing for trades & service businesses</title>
+<meta name="description" content="ChaseQueue drafts polite, escalating overdue-invoice reminders. You approve each message with one tap. Flat $19/month founding price, no client cap, no accounting suite.">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0b1220;color:#eef2f7;line-height:1.5}
+.wrap{max-width:880px;margin:0 auto;padding:20px 16px 64px}
+.badge{display:inline-block;background:#123524;color:#7ee2a8;border:1px solid #1f6b43;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:700}
+h1{font-size:clamp(32px,7vw,54px);line-height:1.05;margin:14px 0 10px}
+h2{font-size:24px;margin:34px 0 10px}h3{margin:0 0 6px}
+.sub{font-size:18px;color:#c4cfdd;max-width:640px}
+.card{background:#121c2e;border:1px solid #24344d;border-radius:16px;padding:18px;margin:14px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.price{font-size:42px;font-weight:800}.muted{color:#9fb0c3;font-size:14px}
+.btn{display:inline-block;background:#22c55e;color:#04150a;font-weight:800;border:0;border-radius:12px;padding:14px 20px;font-size:16px;cursor:pointer;text-decoration:none}
+.btn2{background:#1c2a42;color:#eef2f7;border:1px solid #334a6b}
+input,select,textarea{width:100%;padding:12px;border-radius:10px;border:1px solid #334a6b;background:#0b1220;color:#eef2f7;font-size:16px;margin:4px 0 10px}
+label{font-size:14px;color:#c4cfdd;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:9px 6px;border-bottom:1px solid #24344d;text-align:left}
+.msg{background:#0b1220;border:1px solid #24344d;border-radius:12px;padding:12px;white-space:pre-wrap;font-size:15px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.row .btn{padding:10px 14px;font-size:14px}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;background:#3a2b10;color:#fbbf24}
+.pill.ok{background:#123524;color:#7ee2a8}.pill.bad{background:#3b1420;color:#fda4af}
+footer{color:#7d8ea3;font-size:13px;margin-top:40px}
+a{color:#7dd3fc}
+</style></head><body><div class="wrap">
+<span class="badge">Founding price · first 100 businesses</span>
+<h1>Get paid without the awkward chase.</h1>
+<p class="sub">ChaseQueue drafts polite, escalating reminders for your overdue invoices. <b>You approve every message with one tap</b> — nothing sends without you. Built for trades &amp; service businesses, not accountants.</p>
+<div class="row"><a class="btn" href="#demo">Try the live demo ↓</a><a class="btn btn2" href="mailto:Orbitos887@gmail.com?subject=ChaseQueue%20founding%20spot">Reserve a founding spot</a></div>
+
+<div class="grid">
+<div class="card"><h3>Flat price</h3><div class="price">$19<span style="font-size:16px">/month founding</span></div><p class="muted">$29/month after founding spots fill. No client cap. No per-seat pricing. No accounting suite you don't need.</p></div>
+<div class="card"><h3>Approval queue</h3><p>Every reminder waits for your tap. Friendly first, firmer later — you stay in control of the relationship.</p></div>
+<div class="card"><h3>Auto-stop on payment</h3><p>Mark an invoice paid and the chase ends instantly. No embarrassing reminder after they've paid.</p></div>
+</div>
+
+<h2>Why switch? (verified competitor pricing, checked 2026-12-27)</h2>
+<div class="card"><table>
+<tr><th>Tool</th><th>Price</th><th>The catch</th></tr>
+<tr><td>HoneyBook Essentials</td><td>$49/mo billed yearly</td><td>Automations locked to higher tiers</td></tr>
+<tr><td>FreshBooks Plus</td><td>$43/mo</td><td>Lite caps you at 5 clients; prices raised Mar 2026</td></tr>
+<tr><td>Bonsai Premium</td><td>$29/user/mo billed yearly</td><td>Per-seat — grows with your crew</td></tr>
+<tr><td>Wave Pro</td><td>$19/mo</td><td>Reminders are a paid-tier feature</td></tr>
+<tr><td><b>ChaseQueue</b></td><td><b>$19/mo flat founding</b></td><td><b>Chasing only. No cap. You approve every send.</b></td></tr>
+</table><p class="muted">29% of freelance invoices are paid late (Bonsai data, 100,000+ freelancers). Late payment is the pain; chasing is the product.</p></div>
+
+<h2 id="demo">Live demo — your chase queue</h2>
+<p class="muted">Working v1 demo: data stays in this browser only. Add an overdue invoice and ChaseQueue builds the reminder sequence.</p>
+<div class="card">
+<label>Client name</label><input id="client" placeholder="e.g. Johnson Roofing">
+<label>Amount owed ($)</label><input id="amount" type="number" min="1" placeholder="850">
+<label>Due date</label><input id="due" type="date">
+<label>Client email or phone (optional, for send links)</label><input id="contact" placeholder="client@email.com">
+<label>Your business name</label><input id="biz" placeholder="e.g. Mike's Plumbing">
+<div class="row"><button class="btn" onclick="addInvoice()">Add to chase queue</button>
+<button class="btn btn2" onclick="loadSample()">Load sample invoice</button></div>
+</div>
+<div class="card"><h3>Queue</h3><div id="stats" class="muted"></div><div id="queue"></div></div>
+
+<h2>Reserve a founding spot</h2>
+<div class="card"><p>Founding businesses lock <b>$19/month</b> and get set up first. Payment links are being wired — reserve by email now, no charge today, no card asked.</p>
+<a class="btn" href="mailto:Orbitos887@gmail.com?subject=ChaseQueue%20founding%20spot&body=Business%20name%3A%0AWhat%20you%20do%3A%0AHow%20many%20overdue%20invoices%20right%20now%3A">Reserve by email</a></div>
+
+<h2>Honest v1 limits</h2>
+<div class="card"><p class="muted">This is v1: demo data is stored only in your browser, reminders are copy/send-ready (email &amp; text links) rather than auto-sent, and there are no accounts or card payments on this page yet. Founding reservations are by email. No fake users, no fake revenue — built in the open, priced flat.</p></div>
+
+<footer>ChaseQueue · Advertising built by us, not billionaires. Competitor prices checked 2026-12-27 from official pricing pages; prices change, verify before switching.</footer>
+</div>
+<script>
+const KEY='chasequeue-v1';
+let invoices=JSON.parse(localStorage.getItem(KEY)||'[]');
+const $=id=>document.getElementById(id);
+function save(){localStorage.setItem(KEY,JSON.stringify(invoices));render();}
+function daysLate(d){return Math.floor((Date.now()-new Date(d+'T12:00:00'))/864e5);}
+function stage(days){return days<3?0:days<7?1:days<14?2:3;}
+function message(inv){
+ const d=daysLate(inv.due),s=stage(d),amt='$'+Number(inv.amount).toLocaleString();
+ const biz=inv.biz||'us';
+ const msgs=[
+`Hi ${inv.client}, friendly reminder from ${biz} — invoice for ${amt} was due ${inv.due}. Could you take care of it when you get a chance? Happy to resend the invoice if helpful. Thanks!`,
+`Hi ${inv.client}, following up on the ${amt} invoice from ${biz}, now ${d} days past due. Can we get this settled this week? Let me know if there's an issue with the invoice.`,
+`Hi ${inv.client}, this is our third note on the ${amt} balance with ${biz} (${d} days overdue). Please pay or reply today so we can close this out without it escalating.`,
+`Hi ${inv.client}, final notice from ${biz}: ${amt} is ${d} days overdue. Please contact us immediately to arrange payment and avoid further collection steps.`];
+ return {text:msgs[s],stage:s,days:d};
+}
+function addInvoice(){
+ const client=$('client').value.trim(),amount=$('amount').value,due=$('due').value;
+ if(!client||!amount||!due){alert('Add client, amount, and due date.');return;}
+ invoices.unshift({id:Date.now(),client,amount,due,contact:$('contact').value.trim(),biz:$('biz').value.trim(),paid:false,approved:false});
+ save();
+}
+function loadSample(){
+ const d=new Date(Date.now()-9*864e5).toISOString().slice(0,10);
+ invoices.unshift({id:Date.now(),client:'Sample Client (demo)',amount:850,due:d,contact:'',biz:"Mike's Plumbing",paid:false,approved:false});
+ save();
+}
+function act(id,fn){invoices=invoices.map(i=>i.id===id?fn(i):i);save();}
+function copyMsg(id){const inv=invoices.find(i=>i.id===id);navigator.clipboard&&navigator.clipboard.writeText(message(inv).text);alert('Reminder copied — paste it into text or email.');}
+function render(){
+ const open=invoices.filter(i=>!i.paid);
+ const total=open.reduce((s,i)=>s+Number(i.amount||0),0);
+ $('stats').textContent=open.length?open.length+' open invoice(s) · $'+total.toLocaleString()+' outstanding':'No open invoices. Add one above or load the sample.';
+ $('queue').innerHTML=invoices.map(inv=>{
+  const m=message(inv);
+  const pill=inv.paid?'<span class="pill ok">PAID — chase stopped</span>':m.days>0?'<span class="pill bad">'+m.days+' days overdue · step '+(m.stage+1)+' of 4</span>':'<span class="pill">Not due yet</span>';
+  const mail=inv.contact&&inv.contact.includes('@')?'<a class="btn btn2" href="mailto:'+encodeURIComponent(inv.contact)+'?subject='+encodeURIComponent('Invoice reminder')+'&body='+encodeURIComponent(m.text)+'">Open email</a>':'';
+  const sms=inv.contact&&!inv.contact.includes('@')?'<a class="btn btn2" href="sms:'+encodeURIComponent(inv.contact)+'?&body='+encodeURIComponent(m.text)+'">Open text</a>':'';
+  return '<div class="card"><h3>'+inv.client+' — $'+Number(inv.amount).toLocaleString()+'</h3>'+pill+
+   (inv.paid?'':'<div class="msg" style="margin-top:10px">'+m.text+'</div><div class="row">'+
+   '<button class="btn" onclick="act('+inv.id+',i=>({...i,approved:true}))">'+(inv.approved?'✓ Approved':'Approve message')+'</button>'+
+   '<button class="btn btn2" onclick="copyMsg('+inv.id+')">Copy reminder</button>'+mail+sms+
+   '<button class="btn btn2" onclick="act('+inv.id+',i=>({...i,paid:true}))">Mark paid</button></div>')+'</div>';
+ }).join('');
+}
+render();
+</script></body></html>
