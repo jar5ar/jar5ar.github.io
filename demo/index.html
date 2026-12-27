@@ -1,0 +1,104 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Live Demo — Website, Video, Automation, Invoice Chasing</title>
+<meta name="description" content="Working demos: $299 contractor website, $149 promo video, $99 automation setup, ChaseQueue $19/mo invoice chasing.">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0b1220;color:#eef2ff}
+.wrap{max-width:980px;margin:auto;padding:20px 16px 60px}
+.badge{display:inline-block;background:#f59e0b;color:#111;font-weight:800;padding:4px 10px;border-radius:999px;font-size:12px;letter-spacing:.06em}
+h1{font-size:clamp(30px,6vw,52px);line-height:1.05;margin:14px 0 8px}.sub{color:#aeb9d6;font-size:18px;max-width:720px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0}.tab{border:1px solid #334155;background:#111c33;color:#eef2ff;padding:12px 16px;border-radius:12px;font-weight:700;cursor:pointer}
+.tab.on{background:#22c55e;color:#06210f;border-color:#22c55e}
+.panel{display:none;background:#101a30;border:1px solid #26365c;border-radius:18px;padding:20px}.panel.on{display:block}
+.price{font-size:34px;font-weight:900}.price small{font-size:15px;color:#aeb9d6;font-weight:600}
+.btn{display:inline-block;background:#22c55e;color:#06210f;font-weight:900;padding:14px 20px;border-radius:12px;text-decoration:none;border:0;cursor:pointer;font-size:16px}
+.btn2{background:#1e293b;color:#eef2ff;border:1px solid #475569}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:16px}
+.card{background:#0d1730;border:1px solid #26365c;border-radius:14px;padding:16px}.muted{color:#aeb9d6}.small{font-size:13px;color:#94a3c7}
+input,select,textarea{width:100%;padding:12px;border-radius:10px;border:1px solid #475569;background:#0b1220;color:#fff;margin:6px 0 12px;font-size:16px}
+label{font-weight:700;font-size:14px}.out{background:#052e16;border:1px solid #166534;border-radius:12px;padding:14px;white-space:pre-wrap;display:none;margin-top:12px}
+.site{background:#fff;color:#111;border-radius:14px;overflow:hidden}.site .hero{background:linear-gradient(135deg,#14532d,#166534);color:#fff;padding:28px}
+.site .body{padding:20px}.pill{display:inline-block;background:#dcfce7;color:#14532d;padding:4px 10px;border-radius:999px;font-weight:700;font-size:13px;margin:2px}
+.phone{max-width:320px;margin:auto;background:#000;border-radius:28px;padding:12px}.screen{aspect-ratio:9/16;border-radius:20px;background:linear-gradient(160deg,#7c2d12,#b45309 45%,#14532d);display:flex;flex-direction:column;justify-content:flex-end;padding:18px;color:#fff}
+.caption{font-size:26px;font-weight:900;line-height:1.15;text-shadow:0 2px 10px #000}.bar{height:6px;background:#ffffff44;border-radius:99px;overflow:hidden;margin-top:14px}.bar i{display:block;height:100%;width:0;background:#22c55e;transition:width .4s}
+.step{display:flex;gap:12px;align-items:flex-start;margin:14px 0}.n{background:#22c55e;color:#06210f;font-weight:900;border-radius:50%;width:32px;height:32px;display:grid;place-items:center;flex:0 0 32px}
+footer{color:#94a3c7;margin-top:28px;font-size:14px}a{color:#7dd3fc}
+</style></head><body><div class="wrap">
+<span class="badge">LIVE DEMO — TRY EVERYTHING</span>
+<h1>See exactly what you'd get.<br>Before you pay a dollar.</h1>
+<p class="sub">Four working samples. Tap through them. Sample business names are fictional and labelled — your version gets your name, your services, your phone number.</p>
+<div class="tabs">
+<button class="tab on" data-p="web">$299 Website</button>
+<button class="tab" data-p="vid">$149 Promo Video</button>
+<button class="tab" data-p="auto">$99 Automation</button>
+<button class="tab" data-p="chase">ChaseQueue $19/mo</button>
+</div>
+
+<section class="panel on" id="web">
+<div class="price">$299 <small>flat · half to start, half when live · 48-hour delivery</small></div>
+<p class="muted">Sample contractor website below — this is the real layout your customers would see. Try the quote form.</p>
+<div class="site"><div class="hero"><span class="pill">SAMPLE BUSINESS</span><h2 style="font-size:34px;margin:10px 0 4px">Keystone Roofing Co.</h2>
+<p>Roof repair &amp; replacement in Philadelphia. Free estimates, answered same day.</p>
+<a class="btn" href="#quote">Get my free estimate</a></div>
+<div class="body"><span class="pill">Shingle roofs</span><span class="pill">Flat roofs</span><span class="pill">Leak repair</span><span class="pill">Gutters</span>
+<h3 id="quote">Request a free estimate</h3>
+<label>Your name</label><input id="qname" placeholder="e.g. Mike">
+<label>Job</label><select id="qjob"><option>Leak repair</option><option>Full roof replacement</option><option>Gutters</option></select>
+<label>Phone</label><input id="qphone" placeholder="(215) 555-0100">
+<button class="btn" onclick="quote()">Send estimate request</button>
+<div class="out" id="qout"></div>
+<p class="small">Demo only — nothing is sent. On your live site this lands in your email/text instantly.</p></div></div>
+<div class="grid"><div class="card"><b>Included</b><p class="muted">Services, service area, photos, click-to-call, quote form to your email/text, mobile-first, domain that matches your business name.</p></div>
+<div class="card"><b>Not included</b><p class="muted">Ad spend, domain registration fees at cost if you don't own one yet. No monthly website fee from me.</p></div></div>
+</section>
+
+<section class="panel" id="vid">
+<div class="price">$149 <small>flat · half to start, half on delivery · 30–45 seconds, vertical</small></div>
+<p class="muted">Sample promo structure below, built from a business's own photos with captions. Press play — this is the pacing and caption style you'd get.</p>
+<div class="phone"><div class="screen"><div class="caption" id="cap">Your roof is leaking?</div><div class="bar"><i id="prog"></i></div>
+<p class="small" style="color:#fff">SAMPLE — fictional business, demo captions</p></div></div>
+<p style="text-align:center"><button class="btn" onclick="playVid()">▶ Play sample</button></p>
+<div class="grid"><div class="card"><b>You send</b><p class="muted">5–10 photos of your work, your logo if you have one, the offer you want pushed.</p></div>
+<div class="card"><b>You get</b><p class="muted">Vertical video for Facebook/Instagram/TikTok, captions burned in, your phone number on screen, 1 revision.</p></div></div>
+</section>
+
+<section class="panel" id="auto">
+<div class="price">$99 <small>setup · half to start · works with your current email</small></div>
+<p class="muted">The problem: estimate requests come in at 9pm, sit until morning, customer already called your competitor. Try the fix:</p>
+<label>Customer name</label><input id="aname" value="Mike">
+<label>What they asked for</label><input id="ajob" value="roof leak estimate">
+<button class="btn" onclick="autoDemo()">Simulate a 9:04 PM request</button>
+<div class="out" id="aout"></div>
+<div class="step"><div class="n">1</div><div><b>Request lands</b><p class="muted">Form, email, or missed call — captured in one queue.</p></div></div>
+<div class="step"><div class="n">2</div><div><b>Reply is drafted for you</b><p class="muted">Confirmation + follow-ups written and waiting. Nothing sends behind your back.</p></div></div>
+<div class="step"><div class="n">3</div><div><b>You tap approve</b><p class="muted">One tap sends it. Day 2 and Day 5 follow-ups queue the same way until they book or say no.</p></div></div>
+</section>
+
+<section class="panel" id="chase">
+<div class="price">$19/mo <small>founding rate, first 100 · no client cap</small></div>
+<p class="muted">ChaseQueue chases your unpaid invoices so you don't have to — friendly to firm reminders, each one approved by you with one tap, auto-stops the second they pay.</p>
+<label>Invoice amount ($)</label><input id="camt" type="number" value="850">
+<label>Days overdue</label><input id="cdays" type="number" value="14">
+<button class="btn" onclick="chaseDemo()">Show my reminder</button>
+<div class="out" id="cout"></div>
+<p><a class="btn btn2" href="https://jar5ar.github.io/chasequeue/">Open the full ChaseQueue demo →</a></p>
+<p class="small">Honest limits: v1 is a working demo — reminders are copy/send-ready with your one-tap approval, not auto-sent. Founding members get free concierge setup. Also available: Get-Paid Kit, $19 one-time — 24 invoice-chase templates + tracker, delivered on payment.</p>
+</section>
+
+<div class="card" style="margin-top:22px"><h2 style="margin-top:0">Want yours?</h2>
+<p class="muted">Reply to the email that sent you here with the word <b style="color:#fff">DEMO</b> and which one you want. Half up front to start, half on delivery. If it's not for you, reply "no" and that's the end of it.</p></div>
+<footer>Demo page by Jared · Sample businesses are fictional · Prices flat as shown · No monthly fee except ChaseQueue $19/mo founding.</footer>
+</div>
+<script>
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{document.querySelectorAll('.tab,.panel').forEach(e=>e.classList.remove('on'));t.classList.add('on');document.getElementById(t.dataset.p).classList.add('on')});
+function show(id,txt){const e=document.getElementById(id);e.textContent=txt;e.style.display='block'}
+function quote(){const n=document.getElementById('qname').value||'there',j=document.getElementById('qjob').value;
+show('qout','✅ Request received (demo).\n\nWhat the business owner instantly gets:\n"New estimate request — '+n+', '+j+'. Call them back today."\n\nWhat the customer sees:\n"Thanks '+n+' — we got it. Expect a call today about your '+j.toLowerCase()+'."')}
+const caps=['Your roof is leaking?','We fix it this week.','Free estimate. Same-day answer.','Call Keystone Roofing today.'];
+function playVid(){let i=0;const c=document.getElementById('cap'),p=document.getElementById('prog');
+const tick=()=>{c.textContent=caps[i];p.style.width=((i+1)/caps.length*100)+'%';i++;if(i<caps.length)setTimeout(tick,1400)};tick()}
+function autoDemo(){const n=document.getElementById('aname').value||'Mike',j=document.getElementById('ajob').value||'estimate';
+show('aout','9:04 PM — '+n+' requests a '+j+'.\n\nQueued for your one-tap approval:\n"Hi '+n+', thanks for reaching out about your '+j+'. We can take a look tomorrow — does morning or afternoon work better?"\n\nYou tap Approve at 9:06 PM. '+n+' hears back tonight, not tomorrow. Day 2 follow-up queues automatically if no reply.')}
+function chaseDemo(){const a=document.getElementById('camt').value||850,d=+document.getElementById('cdays').value||14;
+const tone=d<7?'friendly nudge':d<21?'firm reminder':'final notice';
+show('cout','Tone for '+d+' days overdue: '+tone+'.\n\n"Hi — quick reminder that invoice for $'+a+' is now '+d+' days past due. Can you get that paid this week? Reply here if there\'s an issue with the work and we\'ll sort it out. Thanks."\n\nYou approve with one tap. Marked paid = chasing stops instantly.')}
+</script></body></html>
