@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /opportunity-finder/
+Sitemap: https://jar5ar.github.io/opportunity-finder/sitemap.xml

@@ -1,58 +1,65 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Opportunity Finder — Find what people already complain about</title>
-<meta name="description" content="Scan public complaints, group them into real business problems, score demand, competition and monetization, and generate SaaS and app ideas people already want.">
+<meta name="description" content="Scan public complaints from Hacker News and GitHub, group them into real business problems, score demand, competition and monetization with a transparent heuristic, and generate SaaS and app ideas people already want.">
+<link rel="canonical" href="https://jar5ar.github.io/opportunity-finder/">
+<meta property="og:title" content="Opportunity Finder"><meta property="og:description" content="Find what people already complain about — scored SaaS & app opportunities from real public complaints."><meta property="og:type" content="website">
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0b1020;color:#eef2ff}
 .wrap{max-width:980px;margin:auto;padding:16px}header{padding:28px 0 10px}h1{font-size:34px;line-height:1.05;margin:0}h1 span{color:#facc15}
 .sub{color:#aab4d6;font-size:17px;line-height:1.45}.card{background:#141b33;border:1px solid #26315c;border-radius:18px;padding:16px;margin:14px 0}
-input,textarea,select{width:100%;padding:14px;border-radius:12px;border:1px solid #33427a;background:#0d1430;color:#fff;font-size:16px}
+input,textarea{width:100%;padding:14px;border-radius:12px;border:1px solid #33427a;background:#0d1430;color:#fff;font-size:16px}
 button{background:#facc15;color:#111;border:0;padding:14px 18px;border-radius:12px;font-weight:800;font-size:16px;width:100%;margin-top:10px}
 button.ghost{background:#1e2a52;color:#fff}.row{display:grid;grid-template-columns:1fr;gap:10px}@media(min-width:700px){.row{grid-template-columns:1fr 1fr 1fr}.row2{grid-template-columns:2fr 1fr}}
 .stat{font-size:28px;font-weight:900}.label{color:#93a2cf;font-size:13px;text-transform:uppercase;letter-spacing:.06em}
-.badge{display:inline-block;padding:4px 9px;border-radius:999px;background:#26315c;font-size:12px;font-weight:700}.sample{background:#7c2d12;color:#fed7aa}
+.badge{display:inline-block;padding:4px 9px;border-radius:999px;background:#26315c;font-size:12px;font-weight:700}.sample{background:#7c2d12;color:#fed7aa}.live{background:#14532d;color:#bbf7d0}
 .bar{height:10px;background:#26315c;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:#facc15}
 .idea{border-top:1px solid #26315c;padding:14px 0}.small{color:#aab4d6;font-size:14px;line-height:1.45}.price{font-size:30px;font-weight:900}
-a{color:#facc15}footer{color:#7f8bb3;font-size:13px;padding:24px 0;line-height:1.5}.trend-up{color:#4ade80}.trend-down{color:#f87171}.trend-flat{color:#facc15}
-.chip{display:inline-block;margin:4px 4px 0 0;padding:8px 11px;background:#1e2a52;border-radius:999px;cursor:pointer;font-size:14px}
+a{color:#facc15}footer{color:#7f8bb3;font-size:13px;padding:24px 0;line-height:1.5}.trend-up{color:#4ade80}.trend-down{color:#f87171}.trend-flat{color:#facc15}.trend-unknown{color:#93a2cf}
+.chip{display:inline-block;margin:4px 4px 0 0;padding:8px 11px;background:#1e2a52;border-radius:999px;cursor:pointer;font-size:14px;border:0;color:#fff;width:auto}
 </style></head><body><div class="wrap">
 <header><div class="badge">🔎 OPPORTUNITY FINDER</div><h1>Find what people <span>already complain about.</span></h1>
-<p class="sub">Paste real complaints from reviews, forums and public discussions. We group them into business problems, score demand / competition / monetization, and turn them into SaaS &amp; app ideas. No fake revenue. No fabricated demand.</p></header>
+<p class="sub">Search scans real public discussions (Hacker News + GitHub issues, free public APIs). We group complaints into business problems, score them with a transparent heuristic, and turn them into SaaS &amp; app ideas. No fake revenue. No fabricated demand.</p></header>
 
-<section class="card"><label class="label">1 · Search a topic / niche</label>
+<section class="card"><label class="label">1 · Search a topic / niche (live internet search)</label>
 <div class="row row2"><input id="q" placeholder="e.g. salons, contractors, landlords, gyms…"><button id="searchBtn" style="margin:0">Search opportunities</button></div>
 <div id="chips"></div><p class="small" id="searchInfo"></p></section>
 
-<section class="card"><label class="label">2 · Add complaints (one per line)</label>
-<textarea id="paste" rows="6" placeholder="Paste complaints you found in public reviews / forums, one per line…"></textarea>
+<section class="card"><label class="label">2 · Or add your own complaints (one per line)</label>
+<textarea id="paste" rows="6" placeholder="Paste complaints, one per line. Optional date first: 2026-01-15 | complaint text"></textarea>
+<label class="small">Date these complaints are from (optional, applies to lines without their own date): <input type="date" id="pasteDate" style="width:auto;padding:8px"></label>
 <div class="row"><button id="addBtn">Add &amp; analyze</button><button class="ghost" id="sampleBtn">Load sample dataset</button><button class="ghost" id="clearBtn">Clear my data</button></div>
-<p class="small">Sample data is clearly labelled <span class="badge sample">SAMPLE</span> and is only for trying the tool. Your pasted complaints stay in your browser (localStorage).</p></section>
+<p class="small">Sample data is labelled <span class="badge sample">SAMPLE</span>. Complaints without a real date get <b>no trend claim</b> — paste time is never treated as complaint date. Your data stays in your browser.</p></section>
 
 <section class="row" id="dash"></section>
-<section class="card"><h2 style="margin-top:0">🏆 Opportunity dashboard</h2><div id="results"><p class="small">Load the sample dataset or paste complaints to see scored opportunities.</p></div>
+<section class="card"><h2 style="margin-top:0">🏆 Opportunity dashboard</h2>
+<p class="small"><b>How scoring works (heuristic estimate, not market intelligence):</b> Demand = complaint count + real engagement (HN points / GitHub comments). Competition = mentions of existing tools + public GitHub repo count for the topic (real signal, rough proxy). Monetization = money language in complaints. Always verify by talking to real customers.</p>
+<div id="results"><p class="small">Search a topic, load the sample dataset, or paste complaints to see scored opportunities.</p></div>
 <button class="ghost" id="copyBtn">Copy research report</button></section>
 
 <section class="card"><h2 style="margin-top:0">Pricing</h2><div class="row">
-<div><div class="label">Free</div><div class="price">$0</div><p class="small">3 opportunity searches / month<br>Complaint grouping &amp; scoring</p></div>
+<div><div class="label">Free</div><div class="price">$0</div><p class="small">3 opportunity searches / month (enforced)<br>Complaint grouping &amp; scoring</p></div>
 <div><div class="label">Pro</div><div class="price">$29/mo</div><p class="small">Unlimited searches<br>Opportunity alerts &amp; trend tracking</p></div>
 <div><div class="label">Business</div><div class="price">$79/mo</div><p class="small">Team workspace<br>Premium research reports included</p></div></div>
 <p class="small">One-off research reports: <b>$49–$199</b>. Checkout coming soon — no charging yet.</p></section>
 
-<footer>Opportunity Finder · Scores are estimates from the complaints you provide, not guarantees. Always verify demand by talking to real customers before building. · Searchable topic pages: <span id="seo"></span></footer>
+<footer>Opportunity Finder · Scores are heuristic estimates, not guarantees or verified market data. Topic pages:
+<a href="topics/salons.html">salons</a> · <a href="topics/contractors.html">contractors</a> · <a href="topics/landlords.html">landlords</a> · <a href="topics/gyms.html">gyms</a> · <a href="topics/restaurants.html">restaurants</a></footer>
 </div>
 <script>
 const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const THEMES=[
 ["No-shows & cancellations",["no-show","no show","cancel","didn't show","ghosted","late cancellation"]],
 ["Chasing payments & invoices",["invoice","paid late","chasing payment","unpaid","billing","collect"]],
 ["Scheduling & reminders",["schedul","appointment","reminder","booking","calendar","reschedul"]],
-["Too expensive / price hikes",["expensive","price hike","raised prices","costs too much","overpriced","subscription fee"]],
+["Too expensive / price hikes",["expensive","price hike","raised prices","costs too much","overpriced","subscription fee","pricing"]],
 ["Bad support / no reply",["support","no reply","never respond","customer service","ignored","can't reach"]],
 ["Manual work & spreadsheets",["spreadsheet","manual","copy paste","by hand","paperwork","excel"]],
 ["Finding customers / reviews",["reviews","leads","new customers","marketing","google ranking","referrals"]],
 ["Staff, hiring & turnover",["hiring","staff quit","turnover","employees","short staffed","training"]],
 ["Inventory & stock-outs",["inventory","out of stock","stock","supplies","ordering"]],
-["Slow, buggy software",["slow","bug","crashes","freezes","doesn't work","broken","glitch"]],
-["Follow-up & repeat customers",["follow up","follow-up","repeat","come back","overdue","win back","retention"]],
+["Slow, buggy software",["slow","bug","crashes","freezes","doesn't work","broken","glitch","error"]],
+["Follow-up & repeat customers",["follow up","follow-up","repeat","come back","overdue","win back","retention","churn"]],
 ["Quotes & estimates",["quote","estimate","bid","proposal","pricing job"]]
 ];
 const SAMPLE=[
@@ -80,72 +87,127 @@ const SAMPLE=[
 ["restaurants","No-show reservations on Friday night, empty tables",5],
 ["restaurants","Inventory counts by hand, out of stock on weekends",15],
 ["restaurants","Delivery app fees expensive, billing is a black box",28]
-].map(x=>({topic:x[0],text:x[1],daysAgo:x[2],sample:true,ts:Date.now()-x[2]*864e5}));
-let data=JSON.parse(localStorage.getItem("of_data")||"[]");
-let searches=JSON.parse(localStorage.getItem("of_searches")||"[]");
-const save=()=>{localStorage.setItem("of_data",JSON.stringify(data));localStorage.setItem("of_searches",JSON.stringify(searches))};
-const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-function group(items){
+].map(x=>({topic:x[0],text:x[1],sample:true,ts:Date.now()-x[2]*864e5,source:"sample",engagement:0}));
+let data=[];try{data=JSON.parse(localStorage.getItem("of_data")||"[]")}catch(e){data=[]}
+let searches=[];try{searches=JSON.parse(localStorage.getItem("of_searches")||"[]")}catch(e){searches=[]}
+let repoSignal={};try{repoSignal=JSON.parse(localStorage.getItem("of_repos")||"{}")}catch(e){repoSignal={}}
+const save=()=>{try{localStorage.setItem("of_data",JSON.stringify(data.slice(-500)));localStorage.setItem("of_searches",JSON.stringify(searches));localStorage.setItem("of_repos",JSON.stringify(repoSignal))}catch(e){}};
+const stripHtml=s=>{const d=document.createElement("div");d.innerHTML=String(s||"");return (d.textContent||"").replace(/\s+/g," ").trim()};
+function group(items,topic){
  const groups={};
  items.forEach(it=>{let hit="Other recurring problems";for(const [name,keys] of THEMES){if(keys.some(k=>it.text.toLowerCase().includes(k))){hit=name;break}}
   (groups[hit]=groups[hit]||[]).push(it)});
- return Object.entries(groups).map(([name,items])=>({name,items,...score(name,items)})).sort((a,b)=>b.total-a.total);
+ return Object.entries(groups).map(([name,items])=>({name,items,...score(name,items,topic)})).sort((a,b)=>b.total-a.total);
 }
-function score(name,items){
+function score(name,items,topic){
  const txt=items.map(i=>i.text.toLowerCase()).join(" ");
- const pain=(txt.match(/hate|kill|brutal|mess|never|always|lose|lost|waste|frustrat/g)||[]).length;
- const money=(txt.match(/pay|paid|invoice|price|cost|expensive|fee|rent|deposit|revenue|cash/g)||[]).length;
- const demand=Math.min(100,items.length*16+pain*7+10);
- const competition=Math.max(10,Math.min(95,70-items.length*4+(txt.includes("software")||txt.includes("app")?18:0)));
- const monetization=Math.min(100,30+money*12+items.length*5);
- const recent=items.filter(i=>Date.now()-i.ts<14*864e5).length, older=items.length-recent;
- const trend=recent>older?"▲ Rising":recent<older?"▼ Cooling":"● Steady";
+ const pain=(txt.match(/hate|kill|brutal|mess|never|always|lose|lost|waste|frustrat|annoying|terrible/g)||[]).length;
+ const money=(txt.match(/pay|paid|invoice|price|cost|expensive|fee|rent|deposit|revenue|cash|charge/g)||[]).length;
+ const engagement=items.reduce((a,i)=>a+(i.engagement||0),0);
+ const demand=Math.min(100,Math.round(items.length*10+pain*5+Math.min(30,Math.log10(engagement+1)*15)+8));
+ let competition=Math.max(10,Math.min(95,62-items.length*3+((txt.includes("software")||txt.includes("app")||txt.includes("tool"))?16:0)));
+ const repos=topic?repoSignal[topic]:null;
+ if(typeof repos==="number")competition=Math.max(10,Math.min(95,Math.round(competition*0.6+Math.min(40,Math.log10(repos+1)*10))));
+ const monetization=Math.min(100,28+money*10+items.length*4);
+ const dated=items.filter(i=>typeof i.ts==="number"&&i.ts>0);
+ let trend,trendNote;
+ if(dated.length<4){trend="? Trend unknown";trendNote=dated.length+" dated complaint(s) — need 4+ with real dates for a trend claim"}
+ else{const cut=Date.now()-180*864e5,recent=dated.filter(i=>i.ts>=cut).length,older=dated.length-recent;
+  trend=recent>older*1.3?"▲ Rising":recent<older*0.7?"▼ Cooling":"● Steady";
+  trendNote=recent+" in last 6 months vs "+older+" older (real complaint dates)"}
  const total=Math.round(demand*.45+(100-competition)*.25+monetization*.30);
- return{demand,competition,monetization,trend,total};
+ return{demand,competition,monetization,trend,trendNote,total,engagement};
 }
 function idea(g,topic){
  const who=topic||"small businesses";
  return {title:g.name+" fixer for "+who,
-  pitch:"A simple tool that attacks “"+g.name.toLowerCase()+"” for "+who+" — built from "+g.items.length+" real complaint"+(g.items.length>1?"s":"")+" in your data.",
+  pitch:"A simple tool that attacks “"+g.name.toLowerCase()+"” for "+who+" — built from "+g.items.length+" complaint(s) in your data.",
   mvp:"MVP: import list → automatic alerts/reminders → one-tap action → weekly report. Charge less than the bloated tools they complain about.",
   price:g.monetization>65?"Test $29/mo (people already mention money here)":"Test $19–$29/mo, validate willingness to pay first"};
 }
 let lastReport="";
 function render(topic){
  const items=topic?data.filter(d=>d.topic.includes(topic)||d.text.toLowerCase().includes(topic)):data;
- const groups=group(items);
- $("dash").innerHTML=[["Complaints analyzed",items.length],["Problem groups",groups.length],["Top score",groups[0]?groups[0].total+"/100":"—"]]
-  .map(x=>`<div class="card"><div class="stat">${x[1]}</div><div class="label">${x[0]}</div></div>`).join("");
- if(!items.length){$("results").innerHTML='<p class="small">No complaints for that topic yet. Paste some above or load the sample dataset.</p>';return}
- lastReport="OPPORTUNITY REPORT"+(topic?" — "+topic:"")+"\n";
+ const groups=group(items,topic);
+ $("dash").innerHTML=[["Complaints analyzed",items.length],["Problem groups",groups.length],["Top heuristic score",groups[0]?groups[0].total+"/100":"—"]]
+  .map(x=>'<div class="card"><div class="stat">'+esc(x[1])+'</div><div class="label">'+esc(x[0])+'</div></div>').join("");
+ const topics=[...new Set(data.map(d=>d.topic).filter(Boolean))];
+ $("chips").innerHTML=topics.map(t=>'<button type="button" class="chip" data-topic="'+esc(t)+'">'+esc(t)+'</button>').join("");
+ if(!items.length){$("results").innerHTML='<p class="small">No complaints for that topic yet. Search it live above, paste some, or load the sample dataset.</p>';return}
+ lastReport="OPPORTUNITY REPORT"+(topic?" — "+topic:"")+" (heuristic scores, not verified market data)\n";
  $("results").innerHTML=groups.map(g=>{const id=idea(g,topic);
-  lastReport+=`\n${g.name} — score ${g.total}/100, trend ${g.trend}, ${g.items.length} complaints\nIdea: ${id.title}. ${id.pitch} ${id.price}\n`;
-  return `<div class="idea"><b>${esc(g.name)}</b> <span class="badge">${g.total}/100</span>
-  <span class="${g.trend.includes("▲")?"trend-up":g.trend.includes("▼")?"trend-down":"trend-flat"}"><b>${g.trend}</b></span>
-  ${g.items.some(i=>i.sample)?'<span class="badge sample">SAMPLE</span>':''}
-  <p class="small">${g.items.length} complaint(s) · Demand ${g.demand} · Competition ${g.competition} (lower = emptier) · Monetization ${g.monetization}</p>
-  <div class="bar"><i style="width:${g.total}%"></i></div>
-  <p><b>💡 ${esc(id.title)}</b><br><span class="small">${esc(id.pitch)}<br>${esc(id.mvp)}<br><b>${esc(id.price)}</b></span></p>
-  <p class="small">“${esc(g.items[0].text)}”</p></div>`}).join("");
- const topics=[...new Set(data.map(d=>d.topic))];
- $("seo").innerHTML=topics.map(t=>`<a href="?q=${encodeURIComponent(t)}">${esc(t)} opportunities</a>`).join(" · ");
- $("chips").innerHTML=topics.map(t=>`<span class="chip" onclick="document.getElementById('q').value='${esc(t)}';doSearch()">${esc(t)}</span>`).join("");
+  lastReport+="\n"+g.name+" — heuristic score "+g.total+"/100, "+g.trend+" ("+g.trendNote+"), "+g.items.length+" complaints\nIdea: "+id.title+". "+id.pitch+" "+id.price+"\n";
+  const ex=g.items[0];
+  const src=ex.url?' <a href="'+esc(ex.url)+'" target="_blank" rel="noopener noreferrer">source</a>':"";
+  const date=typeof ex.ts==="number"?new Date(ex.ts).toISOString().slice(0,10):"date unknown";
+  return '<div class="idea"><b>'+esc(g.name)+'</b> <span class="badge">'+g.total+'/100 heuristic</span> '
+  +'<span class="'+(g.trend.includes("▲")?"trend-up":g.trend.includes("▼")?"trend-down":g.trend.includes("?")?"trend-unknown":"trend-flat")+'"><b>'+esc(g.trend)+'</b></span> '
+  +(g.items.some(i=>i.sample)?'<span class="badge sample">SAMPLE</span> ':"")
+  +(g.items.some(i=>i.source==="live")?'<span class="badge live">LIVE SOURCE</span>':"")
+  +'<p class="small">'+g.items.length+' complaint(s) · Demand '+g.demand+' · Competition '+g.competition+' (lower = emptier) · Monetization '+g.monetization+' · Engagement '+g.engagement+' · '+esc(g.trendNote)+'</p>'
+  +'<div class="bar"><i style="width:'+g.total+'%"></i></div>'
+  +'<p><b>💡 '+esc(id.title)+'</b><br><span class="small">'+esc(id.pitch)+'<br>'+esc(id.mvp)+'<br><b>'+esc(id.price)+'</b></span></p>'
+  +'<p class="small">“'+esc(ex.text.slice(0,280))+'” — '+esc(date)+src+'</p></div>'}).join("");
 }
-function doSearch(){
+$("chips").addEventListener("click",e=>{const b=e.target.closest("[data-topic]");if(!b)return;$("q").value=b.dataset.topic;doSearch()});
+function monthKey(){return new Date().toISOString().slice(0,7)}
+function searchesThisMonth(){return searches.filter(s=>s.startsWith(monthKey())).length}
+async function fetchLive(topic){
+ const out=[];const notes=[];
+ try{
+  const u="https://hn.algolia.com/api/v1/search?query="+encodeURIComponent(topic)+"&tags=comment&hitsPerPage=30";
+  const r=await fetch(u);if(!r.ok)throw new Error("HN "+r.status);
+  const j=await r.json();
+  (j.hits||[]).forEach(h=>{const text=stripHtml(h.comment_text||h.title||"");if(text.length<30)return;
+   out.push({topic,text:text.slice(0,600),sample:false,ts:h.created_at_i?h.created_at_i*1000:null,source:"live",engagement:h.points||0,url:"https://news.ycombinator.com/item?id="+h.objectID})});
+  notes.push("Hacker News: "+(j.nbHits||0)+" total matches, "+out.length+" usable comments pulled");
+ }catch(e){notes.push("Hacker News search failed ("+e.message+") — no results faked")}
+ try{
+  const u="https://api.github.com/search/issues?q="+encodeURIComponent(topic)+"&sort=created&order=desc&per_page=20";
+  const r=await fetch(u,{headers:{"Accept":"application/vnd.github+json"}});if(!r.ok)throw new Error("GitHub "+r.status);
+  const j=await r.json();let n=0;
+  (j.items||[]).forEach(it=>{const text=((it.title||"")+". "+stripHtml(it.body||"")).trim();if(text.length<30)return;n++;
+   out.push({topic,text:text.slice(0,600),sample:false,ts:it.created_at?Date.parse(it.created_at):null,source:"live",engagement:it.comments||0,url:it.html_url})});
+  notes.push("GitHub issues: "+(j.total_count||0)+" total matches, "+n+" pulled");
+ }catch(e){notes.push("GitHub search failed ("+e.message+") — no results faked")}
+ try{
+  const r=await fetch("https://api.github.com/search/repositories?q="+encodeURIComponent(topic)+"&per_page=1",{headers:{"Accept":"application/vnd.github+json"}});
+  if(r.ok){const j=await r.json();repoSignal[topic]=j.total_count||0;notes.push("Competition signal: "+(j.total_count||0)+" public GitHub repos match “"+topic+"” (rough proxy)")}
+ }catch(e){}
+ return{out,notes};
+}
+async function doSearch(){
  const topic=$("q").value.trim().toLowerCase();
- const month=new Date().toISOString().slice(0,7);
- searches=searches.filter(s=>s.startsWith(month));searches.push(month+"|"+topic);save();
- $("searchInfo").textContent="Free plan: "+searches.length+" of 3 searches used this month."+(searches.length>3?" You're over the free limit — Pro ($29/mo) unlocks unlimited. (Demo: still showing results.)":"");
+ if(!topic){$("searchInfo").textContent="Type a topic first.";return}
+ if(searchesThisMonth()>=3){
+  $("searchInfo").innerHTML="<b>Free limit reached: 3 of 3 searches used this month.</b> Pro ($29/mo) unlocks unlimited searches, alerts and trend tracking. Checkout coming soon — your saved complaints below still analyze free.";
+  render(topic);return}
+ searches.push(monthKey()+"|"+topic);save();
+ $("searchInfo").textContent="Searching Hacker News + GitHub live for “"+topic+"”… (free search "+searchesThisMonth()+" of 3 this month)";
+ const {out,notes}=await fetchLive(topic);
+ const seen=new Set(data.map(d=>d.text.slice(0,120)));
+ let added=0;out.forEach(it=>{if(!seen.has(it.text.slice(0,120))){data.push(it);added++}});
+ save();
+ $("searchInfo").textContent=notes.join(" · ")+". Added "+added+" new complaint(s). Free searches used: "+searchesThisMonth()+" of 3 this month.";
  render(topic);
 }
 $("searchBtn").onclick=doSearch;
-$("addBtn").onclick=()=>{const topic=($("q").value.trim().toLowerCase()||"general");
+$("q").addEventListener("keydown",e=>{if(e.key==="Enter")doSearch()});
+$("addBtn").onclick=()=>{
+ const topic=($("q").value.trim().toLowerCase()||"general");
+ const batchDate=$("pasteDate").value?Date.parse($("pasteDate").value):null;
  const lines=$("paste").value.split("\n").map(s=>s.trim()).filter(Boolean);
  if(!lines.length){alert("Paste at least one complaint, one per line.");return}
- lines.forEach(text=>data.push({topic,text,sample:false,ts:Date.now()}));save();$("paste").value="";render(topic==="general"?"":topic)};
+ lines.forEach(line=>{
+  let ts=batchDate,text=line;
+  const m=line.match(/^(\d{4}-\d{2}-\d{2})\s*[|\-:]\s*(.+)$/);
+  if(m){const p=Date.parse(m[1]);if(!isNaN(p)){ts=p;text=m[2]}}
+  data.push({topic,text,sample:false,ts:(typeof ts==="number"&&!isNaN(ts))?ts:null,source:"pasted",engagement:0})});
+ save();$("paste").value="";render(topic==="general"?"":topic)};
 $("sampleBtn").onclick=()=>{data=data.filter(d=>!d.sample).concat(SAMPLE);save();render("")};
 $("clearBtn").onclick=()=>{if(confirm("Clear all saved complaints?")){data=[];save();render("")}};
 $("copyBtn").onclick=async()=>{try{await navigator.clipboard.writeText(lastReport||"No report yet");alert("Report copied")}catch(e){alert(lastReport||"No report yet")}};
 const startQ=new URLSearchParams(location.search).get("q")||"";if(startQ)$("q").value=startQ;
 render(startQ.toLowerCase());
+if(searchesThisMonth()>0)$("searchInfo").textContent="Free plan: "+searchesThisMonth()+" of 3 searches used this month.";
 </script></body></html>
