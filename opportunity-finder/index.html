@@ -17,7 +17,7 @@ button.ghost{background:#1e2a52;color:#fff}.row{display:grid;grid-template-colum
 a{color:#facc15}footer{color:#7f8bb3;font-size:13px;padding:24px 0;line-height:1.5}.trend-up{color:#4ade80}.trend-down{color:#f87171}.trend-flat{color:#facc15}.trend-unknown{color:#93a2cf}
 .chain{margin:10px 0;padding:12px;border:1px solid #33427a;border-radius:14px;background:#0d1430}.chain h3{margin:0 0 8px;font-size:15px}.chain-step{padding:8px 10px;border-left:3px solid #facc15;background:#141b33;border-radius:0 10px 10px 0}.chain-step b{color:#facc15}.chain-arrow{text-align:center;color:#93a2cf;font-weight:900;line-height:1.2;padding:2px 0}.chain ul{margin:4px 0 2px;padding-left:18px}.toggle{display:flex;gap:8px;flex-wrap:wrap}.toggle button{width:auto;margin:0;background:#1e2a52;color:#fff}.toggle button.on{background:#facc15;color:#111}button:disabled{opacity:.55}details{margin:10px 0;border:1px solid #26315c;border-radius:12px;padding:10px 12px;background:#101831}summary{cursor:pointer;font-weight:800;color:#facc15}.top3{border:1px solid #facc15;border-radius:14px;padding:12px;margin:12px 0;background:#191f3d}.chip{display:inline-block;margin:4px 4px 0 0;padding:8px 11px;background:#1e2a52;border-radius:999px;cursor:pointer;font-size:14px;border:0;color:#fff;width:auto}
 </style></head><body><div class="wrap">
-<header><div class="badge">🔎 OPPORTUNITY FINDER V8</div><h1>Find what people <span>already complain about.</span></h1>
+<header><div class="badge">🔎 OPPORTUNITY FINDER V8.2</div><h1>Find what people <span>already complain about.</span></h1>
 <p class="sub">Search scans real public discussions (Hacker News + GitHub issues, free public APIs). We group complaints into business problems, score them with a transparent heuristic, and turn them into SaaS &amp; app ideas, each with an evidence chain (complaint → category → existing products → pricing mentions → dissatisfaction → product-gap hypothesis → validation plan). No fake revenue. No fabricated demand.</p></header>
 
 <section class="card"><label class="label">1 · Search a topic / niche (live internet search)</label>
@@ -48,7 +48,7 @@ a{color:#facc15}footer{color:#7f8bb3;font-size:13px;padding:24px 0;line-height:1
 <div><div class="label">Free</div><div class="price">$0</div><p class="small">3 opportunity searches / month (browser demo limit — see note)<br>Complaint grouping &amp; scoring</p></div>
 <div><div class="label">Pro — planned, not sold</div><div class="price">$29/mo</div><p class="small">Planned: unlimited searches, alerts &amp; trend tracking.<br><b>No subscription is available or sold today.</b></p></div>
 <div><div class="label">Business — planned, not sold</div><div class="price">$79/mo</div><p class="small">Planned: team workspace &amp; premium reports.<br><b>No subscription is available or sold today.</b></p></div></div>
-<p class="small">One-off research reports: <b>$49–$199</b> (planned pricing; checkout is not wired and nothing is charged here).<br><b>Free plan is NOT commercially enforceable:</b> the 3-search limit lives only in this browser's local storage and can be bypassed by clearing or modifying site data. It is a demo guardrail, not a paywall, and no subscription entitlement exists. Authentication, server-side search quotas, API rate limiting and payment-entitlement checks are required before launching subscriptions.</p></section>
+<p class="small">One-off research reports: <b>$49–$199</b> (planned pricing; checkout is not wired and nothing is charged here). <b>Not comprehensive market research:</b> competitor info is unverified extraction from complaints, not commercial competitor intelligence — do not sell these reports as comprehensive market research yet.<br><b>Free plan is NOT commercially enforceable:</b> the 3-search limit lives only in this browser's local storage and can be bypassed by clearing or modifying site data. It is a demo guardrail, not a paywall, and no subscription entitlement exists. Authentication, server-side search quotas, API rate limiting and payment-entitlement checks are required before launching subscriptions.</p></section>
 
 <footer>Opportunity Finder · Scores are heuristic estimates, not guarantees or verified market data. Topic pages:
 <a href="topics/salons.html">salons</a> · <a href="topics/contractors.html">contractors</a> · <a href="topics/landlords.html">landlords</a> · <a href="topics/gyms.html">gyms</a> · <a href="topics/restaurants.html">restaurants</a></footer>
@@ -101,6 +101,15 @@ let searches=[];try{searches=JSON.parse(localStorage.getItem("of_searches")||"[]
 let repoSignal={};try{repoSignal=JSON.parse(localStorage.getItem("of_repos")||"{}")}catch(e){repoSignal={}}
 let coverageSignal={};try{coverageSignal=JSON.parse(localStorage.getItem("of_coverage")||"{}")}catch(e){coverageSignal={}}
 let pendingRecovery=null;try{pendingRecovery=JSON.parse(localStorage.getItem("of_recovery")||"null")}catch(e){pendingRecovery=null}
+// Search runs are stored INDEPENDENTLY of complaint records, so a latest
+// run that returned zero complaints is still the latest run — current-run
+// scope must show it empty, never fall back to the previous successful run.
+let searchRuns=[];try{searchRuns=JSON.parse(localStorage.getItem("of_runs")||"[]")}catch(e){searchRuns=[]}
+if(!Array.isArray(searchRuns))searchRuns=[];
+function recordRun(run){const i=searchRuns.findIndex(r=>r.runId===run.runId);
+ Object.keys(run).forEach(k=>{if(run[k]===undefined)delete run[k]});if(i>=0)searchRuns[i]={...searchRuns[i],...run,sourceStatus:{...(searchRuns[i].sourceStatus||{}),...(run.sourceStatus||{})}};
+ else searchRuns.push(run);
+ searchRuns=searchRuns.slice(-100)}
 // Server-ready limit structure: point LIMIT_API at a backend endpoint later;
 // until then enforcement is browser-only and labelled as such (bypassable).
 const LIMIT_API=null; // e.g. "/api/search-allowance" — server must verify before charging
@@ -123,7 +132,7 @@ function complaintCheck(it){
  if(isGH)return pain&&biz?{ok:true,why:"complaint + business language"}:{ok:false,why:"GitHub issue without complaint+business language — not counted as demand"};
  return pain?{ok:true,why:"complaint language"}:{ok:false,why:"no complaint language"};
 }
-const save=()=>{try{localStorage.setItem("of_data",JSON.stringify(data.slice(-500)));localStorage.setItem("of_searches",JSON.stringify(searches));localStorage.setItem("of_repos",JSON.stringify(repoSignal));localStorage.setItem("of_coverage",JSON.stringify(coverageSignal));localStorage.setItem("of_recovery",JSON.stringify(pendingRecovery))}catch(e){}};
+const save=()=>{try{localStorage.setItem("of_data",JSON.stringify(data.slice(-500)));localStorage.setItem("of_searches",JSON.stringify(searches));localStorage.setItem("of_repos",JSON.stringify(repoSignal));localStorage.setItem("of_coverage",JSON.stringify(coverageSignal));localStorage.setItem("of_recovery",JSON.stringify(pendingRecovery));localStorage.setItem("of_runs",JSON.stringify(searchRuns.slice(-100)))}catch(e){}};
 const stripHtml=s=>{const d=document.createElement("div");d.innerHTML=String(s||"");return (d.textContent||"").replace(/\s+/g," ").trim()};
 const normText=t=>String(t||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 // Software-pricing language only: a dollar figure needs a billing period
@@ -484,14 +493,19 @@ function render(topic){
  const seenAts=topicScoped.map(d=>d.lastSeenAt||d.runAt).filter(x=>typeof x==="number");
  const latestSeenAt=seenAts.length?Math.max(...seenAts):null;
  const latestItem=latestSeenAt?topicScoped.find(d=>(d.lastSeenAt||d.runAt)===latestSeenAt):null;
- const latestRunId=latestItem?lastRunIdOf(latestItem):null;
- const latestRunAt=latestItem?(latestItem.runAt||latestSeenAt):null;
+ // Latest run comes from the independent run registry (matching dataset +
+ // topic) when available — including zero-complaint runs. Item-derived
+ // fallback only for legacy data saved before the registry existed.
+ const registryRuns=searchRuns.filter(r=>r.dataset===viewMode&&(!topic||r.topic===topic||(r.topic&&topic&&r.topic.includes(topic))));
+ const latestRun=registryRuns.length?registryRuns[registryRuns.length-1]:null;
+ const latestRunId=latestRun?latestRun.runId:(latestItem?lastRunIdOf(latestItem):null);
+ const latestRunAt=latestRun?latestRun.runAt:(latestItem?(latestItem.runAt||latestSeenAt):null);
  const currentItems=latestRunId?topicScoped.filter(d=>runIdsOf(d).includes(latestRunId)):[];
  const historicalItems=topicScoped.filter(d=>!currentItems.includes(d));
  const scoped=scopeMode==="current"?currentItems:topicScoped;
  const fmtRun=ts=>ts?new Date(ts).toISOString().slice(0,16).replace("T"," ")+" UTC":"no timestamped run yet";
  if($("scopeSel"))$("scopeSel").value=scopeMode;
- if($("runInfo"))$("runInfo").innerHTML="<b>Evidence scope: "+(scopeMode==="current"?"current run only":"all evidence")+".</b> Latest search run: "+esc(fmtRun(latestRunAt))+" ("+currentItems.length+" item(s)); historical/legacy: "+historicalItems.length+" item(s)"+(scopeMode==="current"?" — excluded from this analysis.":" — included; switch to current-run-only for latest search only.")+" Repeated searches accumulate, so historical complaints can influence all-evidence scores.";
+ if($("runInfo"))$("runInfo").innerHTML="<b>Evidence scope: "+(scopeMode==="current"?"current run only":"all evidence")+".</b> Latest search run: "+esc(fmtRun(latestRunAt))+" ("+currentItems.length+" item(s)); historical/legacy: "+historicalItems.length+" item(s)"+(scopeMode==="current"?" — excluded from this analysis.":" — included; switch to current-run-only for latest search only.")+(latestRun&&latestRun.itemCount===0?" <b>Latest run returned zero complaints</b> — current-run scope is correctly empty, not the previous run.":"")+" Repeated searches accumulate, so historical complaints can influence all-evidence scores.";
  const checked=scoped.map(d=>({d,c:complaintCheck(d)}));
  const keptRaw=checked.filter(x=>x.c.ok&&!x.d.filtered).map(x=>x.d);
  const filteredItems=checked.filter(x=>!(x.c.ok&&!x.d.filtered)).map(x=>x.d);
@@ -506,9 +520,13 @@ function render(topic){
   .map(x=>'<div class="card"><div class="stat">'+esc(x[1])+'</div><div class="label">'+esc(x[0])+'</div></div>').join("");
  const topics=[...new Set(data.map(d=>d.topic).filter(Boolean))];
  $("chips").innerHTML=topics.map(t=>'<button type="button" class="chip" data-topic="'+esc(t)+'">'+esc(t)+'</button>').join("");
- if(!items.length){$("results").innerHTML='<p class="small">No '+(viewMode==="sample"?"sample":viewMode==="mine"?"pasted":"live complaint")+' data for that topic in this dataset. '+(viewMode==="live"?"Search it live above, or switch dataset tabs — datasets are never mixed.":"Switch dataset tabs above — datasets are never mixed.")+'</p>';lastReport="";return}
+ if(!items.length){const zeroRun=scopeMode==="current"&&latestRun&&latestRun.itemCount===0;
+  $("results").innerHTML='<p class="small">'+(zeroRun?"<b>Latest search run returned zero complaints</b> ("+esc(fmtRun(latestRunAt))+") — current-run scope is empty. Previous runs are historical only; switch Evidence scope to all evidence to see them. ":'No '+(viewMode==="sample"?"sample":viewMode==="mine"?"pasted":"live complaint")+' data for that topic in this dataset. ')+(viewMode==="live"?"Search it live above, or switch dataset tabs — datasets are never mixed.":"Switch dataset tabs above — datasets are never mixed.")+'</p>';
+  lastReport="# Opportunity Research Report"+(topic?" — "+topic:"")+"\n\n> **Not comprehensive market research.** Competitor information in this tool is unverified extraction from complaint text, not commercial competitor intelligence. Do not sell or describe these reports as comprehensive market research.\n\nGenerated: "+new Date().toISOString().slice(0,10)+" · Dataset: "+DATASET_LABEL[viewMode]+" · Evidence scope: "+scopeMode+"\n\nNo complaints in scope"+(zeroRun?" — the latest search run ("+fmtRun(latestRunAt)+") returned zero complaints, so current-run scope is correctly empty rather than showing the previous run":"")+".\n";
+  return}
  const top=groups[0];
  lastReport="# Opportunity Research Report"+(topic?" — "+topic:"")+"\n\n"
+  +"> **Not comprehensive market research.** Competitor information here is unverified extraction from complaint text (candidate names complainers happened to mention), NOT actual commercial competitor intelligence — no verified competitor list, pricing pages, or review research. Do not sell or describe this report as comprehensive market research until competitors are manually verified.\n\n"
   +"Generated: "+new Date().toISOString().slice(0,10)+" · Dataset: "+DATASET_LABEL[viewMode]+" (never mixed) · Evidence scope: "+(scopeMode==="current"?"current run only, run at "+fmtRun(latestRunAt):"all evidence (current run "+fmtRun(latestRunAt)+": "+currentItems.length+" item(s); historical/legacy: "+historicalItems.length+" item(s))")+"\n\n"
   +"## Executive summary\n\n"
   +(top?"Top opportunity: **"+top.name+"** — heuristic score "+top.total+"/100, confidence "+top.confidence+", from "+top.items.length+" unique complaint(s) by "+top.uniqueAuthors+" unique author(s). "+top.whyPay+"\n\n":"")
@@ -521,6 +539,7 @@ function render(topic){
   +"- Trends compare equal 6-month windows on real dates, show kept vs filtered per window, and are reported unknown when filter rates differ wildly or samples are too small. API caps mean samples, not a census; similar filter rates do not establish comparable coverage. Trend confidence and sample/coverage are shown per opportunity.\n"
   +"- Evidence chain per opportunity: complaint \u2192 category \u2192 existing products (only incumbents named in complaints) \u2192 pricing MENTIONS extracted from complaint text (complainant-reported, NOT verified vendor pricing) \u2192 dissatisfaction quotes/signals \u2192 product-gap hypothesis \u2192 concrete validation plan. Missing data is labelled unknown, never filled in.\n"
   +"- Multi-label grouping: one complaint can count in several categories; category counts can sum above total complaints.\n"
+  +"- NOT comprehensive market research: competitor section is unverified extraction, not commercial competitor intelligence.\n"
   +"- Competitor names: generic phrases stoplisted, proper-name pattern required; surviving names are UNVERIFIED mentions, not checked against domains/product database.\n"
   +"- Product gaps are HYPOTHESES, never established: even when one complaint names a product and complains about price in the same sentence, that does not establish the complaint is about that product.\n"
   +"- Competitor evidence strength is signal strength from complaint language, NOT the proportion of commercial competitors discovered. Unknown competitor evidence increases uncertainty: competition pulled to neutral, total penalised, confidence capped — empty market never rewarded.\n"
@@ -529,14 +548,14 @@ function render(topic){
   +"## Top 3 opportunities at a glance\n\n"
   +groups.slice(0,3).map((g,i)=>{const id=idea(g,topic);return (i+1)+". **"+g.name+"** — "+g.total+"/100, confidence "+g.confidence+", competitor evidence strength "+g.coverageLevel+" — "+id.title}).join("\n")
   +"\n\n## Contents\n\n"
-  +groups.map((g,i)=>"- ["+(i+1)+". "+g.name+" — "+g.total+"/100](#"+(i+1)+"-"+g.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")+"-"+g.total+"100-confidence-"+g.confidence.toLowerCase().replace(/[^a-z]+/g,"-").replace(/^-|-$/g,"")+")").join("\n")
+  +groups.map((g,i)=>"- ["+(i+1)+". "+g.name+" — "+g.total+"/100](#opportunity-"+(i+1)+")").join("\n")
   +"\n\nDetailed evidence follows, top 3 first in ranked order. In the app UI evidence is collapsed/expandable.\n\n"
   +"## Opportunities (ranked, detailed evidence)\n";
  const top3Html='<div class="top3"><b>🏆 Top 3 at a glance</b><ol style="margin:8px 0 0;padding-left:20px">'
   +groups.slice(0,3).map(g=>'<li><b>'+esc(g.name)+'</b> — '+g.total+'/100 · confidence '+esc(g.confidence)+' · competitor evidence strength '+esc(g.coverageLevel)+'</li>').join("")
   +'</ol><p class="small">Detailed evidence is expandable; opportunities after top 3 start collapsed.</p></div>';
  $("results").innerHTML=top3Html+groups.map((g,rank)=>{const id=idea(g,topic);const steps=evidenceChain(g,topic,id);
-  lastReport+="\n### "+(rank+1)+". "+g.name+" — "+g.total+"/100 (confidence: "+g.confidence+")\n\n"
+  lastReport+="\n<a id=\"opportunity-"+(rank+1)+"\"></a>\n\n### "+(rank+1)+". "+g.name+" — "+g.total+"/100 (confidence: "+g.confidence+")\n\n"
    +"- Scores: demand "+g.demand+" · competition effective "+g.competition+" (raw "+g.rawCompetition+", evidence strength "+g.coverageLevel+" "+Math.round(g.competitionCoverage*100)+"%, uncertainty penalty "+g.uncertaintyPenalty+"pts; "+g.compNote+") · monetization "+g.monetization+"\n"
    +"- Trend: "+g.trend+" — "+g.trendNote+"\n"
    +"- Confidence: "+g.confidence+" ("+g.confidenceWhy+")\n"
@@ -661,6 +680,11 @@ async function doSearch(recoverOnly){
   // Store filtered-out items too, flagged — never scored, but needed so
   // trends can show kept vs filtered per window (filter-bias accounting).
   dropped.forEach(it=>it.filtered=true);
+  // Record the run independently of complaint records — even when it
+  // returned zero complaints (sources succeeded, nothing usable), so
+  // current-run scope shows empty instead of the previous run. Recovery
+  // merges into the original run record. All-sources-failed is not a run.
+  if(sourcesOk>=1||recoverOnly)recordRun({runId,runAt,topic,dataset:"live",itemCount:recoverOnly?undefined:out.length,keptCount:kept.length,filteredCount:dropped.length,sourceStatus,sourcesOk,attemptAt});
   const byKey=new Map(data.map(d=>[(d.topic||"")+"|"+normText(d.text),d])); // per-topic dedupe
   let added=0,refreshed=0;kept.concat(dropped).forEach(it=>{const k=(it.topic||topic)+"|"+normText(it.text);if(!normText(it.text))return;
    const prev=byKey.get(k);
@@ -701,14 +725,18 @@ $("addBtn").onclick=()=>{
  const batchDate=$("pasteDate").value?Date.parse($("pasteDate").value):null;
  const lines=$("paste").value.split("\n").map(s=>s.trim()).filter(Boolean);
  if(!lines.length){alert("Paste at least one complaint, one per line.");return}
+ // ONE run ID for the whole pasted batch — per-line IDs would make
+ // current-run scope analyze only the final line.
+ const pasteRunAt=Date.now(),pasteRun="paste@"+pasteRunAt;
  lines.forEach(line=>{
   let ts=batchDate,text=line;
   const m=line.match(/^(\d{4}-\d{2}-\d{2})\s*[|\-:]\s*(.+)$/);
   if(m){const p=Date.parse(m[1]);if(!isNaN(p)){ts=p;text=m[2]}}
-  const pasteRun="paste@"+Date.now();data.push({topic,text,sample:false,ts:(typeof ts==="number"&&!isNaN(ts))?ts:null,source:"pasted",engagement:0,runId:pasteRun,runIds:[pasteRun],firstRunId:pasteRun,lastRunId:pasteRun,runAt:Date.now(),firstSeenAt:Date.now(),lastSeenAt:Date.now()})});
+  data.push({topic,text,sample:false,ts:(typeof ts==="number"&&!isNaN(ts))?ts:null,source:"pasted",engagement:0,runId:pasteRun,runIds:[pasteRun],firstRunId:pasteRun,lastRunId:pasteRun,runAt:pasteRunAt,firstSeenAt:pasteRunAt,lastSeenAt:pasteRunAt})});
+ recordRun({runId:pasteRun,runAt:pasteRunAt,topic,dataset:"mine",itemCount:lines.length,keptCount:lines.length,filteredCount:0});
  viewMode="mine";localStorage.setItem("of_mode",viewMode);save();$("paste").value="";render(topic==="general"?"":topic)};
-$("sampleBtn").onclick=()=>{const runAt=Date.now();data=data.filter(d=>!d.sample).concat(SAMPLE.map(d=>({...d,runId:"sample@"+runAt,runIds:["sample@"+runAt],firstRunId:"sample@"+runAt,lastRunId:"sample@"+runAt,runAt,firstSeenAt:runAt,lastSeenAt:runAt})));viewMode="sample";localStorage.setItem("of_mode",viewMode);save();render("")};
-$("clearBtn").onclick=()=>{if(confirm("Clear all saved complaints?")){data=[];save();render("")}};
+$("sampleBtn").onclick=()=>{const runAt=Date.now();recordRun({runId:"sample@"+runAt,runAt,topic:"",dataset:"sample",itemCount:SAMPLE.length,keptCount:SAMPLE.length,filteredCount:0});data=data.filter(d=>!d.sample).concat(SAMPLE.map(d=>({...d,runId:"sample@"+runAt,runIds:["sample@"+runAt],firstRunId:"sample@"+runAt,lastRunId:"sample@"+runAt,runAt,firstSeenAt:runAt,lastSeenAt:runAt})));viewMode="sample";localStorage.setItem("of_mode",viewMode);save();render("")};
+$("clearBtn").onclick=()=>{if(confirm("Clear all saved complaints?")){data=[];searchRuns=[];pendingRecovery=null;save();render("")}};
 $("scopeSel").addEventListener("change",e=>{scopeMode=e.target.value;localStorage.setItem("of_scope",scopeMode);render($("q").value.trim().toLowerCase())});
 $("datasetToggle").addEventListener("click",e=>{const b=e.target.closest("[data-mode]");if(!b||searching)return;viewMode=b.dataset.mode;localStorage.setItem("of_mode",viewMode);render($("q").value.trim().toLowerCase())});
 $("copyBtn").onclick=async()=>{try{await navigator.clipboard.writeText(lastReport||"No report yet");alert("Report copied")}catch(e){alert(lastReport||"No report yet")}};
